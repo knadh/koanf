@@ -39,3 +39,35 @@ func TestWatchReportsClosedChannel(t *testing.T) {
 		t.Fatal("callback was never invoked after the watch channel closed")
 	}
 }
+
+func TestWatchResponsesReportsOneError(t *testing.T) {
+	compacted := clientv3.WatchResponse{Canceled: true, CompactRevision: 1}
+	for _, tt := range []struct {
+		name      string
+		responses []clientv3.WatchResponse
+		want      string
+	}{
+		{name: "closed channel", want: "etcd watch channel closed"},
+		{name: "compacted", responses: []clientv3.WatchResponse{compacted}, want: compacted.Err().Error()},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := make(chan clientv3.WatchResponse, len(tt.responses))
+			for _, response := range tt.responses {
+				w <- response
+			}
+			close(w)
+
+			var errs []error
+			watchResponses(w, func(event any, err error) {
+				if event != nil {
+					t.Errorf("unexpected watch event: %v", event)
+				}
+				errs = append(errs, err)
+			})
+
+			if len(errs) != 1 || errs[0] == nil || errs[0].Error() != tt.want {
+				t.Fatalf("got callback errors %v, want one error %q", errs, tt.want)
+			}
+		})
+	}
+}

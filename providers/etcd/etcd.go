@@ -103,19 +103,24 @@ func (e *Etcd) Watch(cb func(event any, err error)) error {
 			w = e.client.Watch(context.Background(), e.cfg.Key)
 		}
 
-		for wresp := range w {
-			if err := wresp.Err(); err != nil {
-				cb(nil, err)
-				continue
-			}
-
-			for _, ev := range wresp.Events {
-				cb(ev, nil)
-			}
-		}
-
-		cb(nil, errors.New("etcd watch channel closed"))
+		watchResponses(w, cb)
 	}()
 
 	return nil
+}
+
+func watchResponses(w clientv3.WatchChan, cb func(event any, err error)) {
+	for wresp := range w {
+		if err := wresp.Err(); err != nil {
+			cb(nil, err)
+			// etcd closes the watch channel after a terminal response.
+			return
+		}
+
+		for _, ev := range wresp.Events {
+			cb(ev, nil)
+		}
+	}
+
+	cb(nil, errors.New("etcd watch channel closed"))
 }
