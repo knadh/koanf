@@ -270,6 +270,18 @@ func (ko *Koanf) Float64s(path string) []float64 {
 	switch v := o.(type) {
 	case []float64:
 		return v
+	case []int:
+		out = make([]float64, 0, len(v))
+		for _, vi := range v {
+			out = append(out, float64(vi))
+		}
+		return out
+	case []int64:
+		out = make([]float64, 0, len(v))
+		for _, vi := range v {
+			out = append(out, float64(vi))
+		}
+		return out
 	case []any:
 		out = make([]float64, 0, len(v))
 		for _, vi := range v {
@@ -314,6 +326,16 @@ func (ko *Koanf) Float64Map(path string) map[string]float64 {
 	case map[string]float64:
 		for k, v := range mp {
 			out[k] = v
+		}
+		return out
+	case map[string]int:
+		for k, v := range mp {
+			out[k] = float64(v)
+		}
+		return out
+	case map[string]int64:
+		for k, v := range mp {
+			out[k] = float64(v)
 		}
 		return out
 	}

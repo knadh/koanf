@@ -1206,6 +1206,51 @@ func TestBoolsNativeSlice(t *testing.T) {
 	assert.Equal([]bool{true, false, true}, k.Bools("bools"))
 }
 
+// TestFloat64sIntegerSlices ensures Float64s converts integer slices to
+// []float64, mirroring the scalar Float64() getter (which already converts
+// integers) and the []any path. Before this, a []int / []int64 config value
+// returned an empty slice even though an identical []any{...} value did not,
+// and MustFloat64s panicked on perfectly valid integer config arrays.
+func TestFloat64sIntegerSlices(t *testing.T) {
+	assert := assert.New(t)
+
+	k := koanf.New(delim)
+	assert.NoError(k.Load(confmap.Provider(map[string]any{
+		"ints":   []int{1, 2, 3},
+		"int64s": []int64{4, 5, 6},
+		"anys":   []any{7, 8, 9},
+	}, "."), nil))
+
+	assert.Equal([]float64{1, 2, 3}, k.Float64s("ints"))
+	assert.Equal([]float64{4, 5, 6}, k.Float64s("int64s"))
+	// []any of integers already worked; keep it consistent.
+	assert.Equal([]float64{7, 8, 9}, k.Float64s("anys"))
+
+	assert.NotPanics(func() { k.MustFloat64s("ints") })
+	assert.NotPanics(func() { k.MustFloat64s("int64s") })
+}
+
+// TestFloat64MapIntegerMaps ensures Float64Map converts integer maps to
+// map[string]float64, mirroring Int64Map (which already accepts map[string]int)
+// and the scalar Float64() getter.
+func TestFloat64MapIntegerMaps(t *testing.T) {
+	assert := assert.New(t)
+
+	k := koanf.New(delim)
+	assert.NoError(k.Load(confmap.Provider(map[string]any{
+		"ints":   map[string]int{"a": 1, "b": 2},
+		"int64s": map[string]int64{"a": 3, "b": 4},
+	}, ""), nil))
+
+	assert.Equal(map[string]float64{"a": 1, "b": 2}, k.Float64Map("ints"))
+	assert.Equal(map[string]float64{"a": 3, "b": 4}, k.Float64Map("int64s"))
+
+	// Mutating the returned map must not affect stored config.
+	got := k.Float64Map("ints")
+	got["a"] = 99
+	assert.Equal(map[string]float64{"a": 1, "b": 2}, k.Float64Map("ints"))
+}
+
 func TestBoolMapNativeMap(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
