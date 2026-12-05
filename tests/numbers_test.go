@@ -213,6 +213,25 @@ func TestNumberGettersNativeMaps(t *testing.T) {
 	}
 }
 
+func TestNumberGettersStringSlices(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Load(confmap.Provider(map[string]any{
+		"ints":    []string{"80", "443"},
+		"floats":  []string{"0.5", "1.5"},
+		"invalid": []string{"80", "abc"},
+	}, "."), nil))
+
+	assert.Equal(t, []int{80, 443}, k.Ints("ints"))
+	assert.Equal(t, []int64{80, 443}, k.Int64s("ints"))
+	assert.Equal(t, []float64{0.5, 1.5}, k.Float64s("floats"))
+
+	// A single invalid element makes the whole slice invalid, as with []any.
+	assert.Empty(t, k.Ints("invalid"))
+	assert.Empty(t, k.Int64s("invalid"))
+	assert.Empty(t, k.Float64s("invalid"))
+	assert.Panics(t, func() { k.MustInts("invalid") })
+}
+
 func TestFloat64Overflow(t *testing.T) {
 	for _, value := range []string{"1e1000", "-1e1000"} {
 		t.Run(value, func(t *testing.T) {
