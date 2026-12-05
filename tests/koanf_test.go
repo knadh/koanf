@@ -556,6 +556,28 @@ func TestFlags(t *testing.T) {
 	}
 }
 
+func TestBasicFlagValueDependentKey(t *testing.T) {
+	k := koanf.New(".")
+	require.NoError(t, k.Set("server.port", "80"))
+	require.NoError(t, k.Set("server.host", "from-file"))
+
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	fs.String("set", "", "")
+	fs.String("fallback", "server.host=localhost", "")
+	require.NoError(t, fs.Parse([]string{"--set=server.port=8080"}))
+
+	var seen []string
+	p := basicflag.ProviderWithValue(fs, ".", func(_, value string) (string, any) {
+		seen = append(seen, value)
+		key, val, _ := strings.Cut(value, "=")
+		return key, val
+	}, k)
+	require.NoError(t, k.Load(p, nil))
+	assert.Equal(t, "8080", k.String("server.port"))
+	assert.Equal(t, "from-file", k.String("server.host"))
+	assert.ElementsMatch(t, []string{"server.port=8080", "server.host=localhost"}, seen)
+}
+
 func TestConfMapValues(t *testing.T) {
 	var (
 		assert = assert.New(t)
