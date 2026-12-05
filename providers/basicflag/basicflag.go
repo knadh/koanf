@@ -84,21 +84,12 @@ func ProviderWithValue(f *flag.FlagSet, delim string, cb func(key string, value 
 func (p *Pflag) Read() (map[string]any, error) {
 	var changed map[string]struct{}
 
-	// Prepare a map of flags that have been explicitly set by the user as aa KeyMap instance of Koanf
-	// has been provided.
+	// Track explicit flags by their original names, before the callback transforms them.
 	if p.opt != nil && p.opt.KeyMap != nil {
 		changed = map[string]struct{}{}
 
 		p.flagset.Visit(func(f *flag.Flag) {
-			key := f.Name
-			if p.cb != nil {
-				key, _ = p.cb(f.Name, "")
-			}
-			if key == "" {
-				return
-			}
-
-			changed[key] = struct{}{}
+			changed[f.Name] = struct{}{}
 		})
 	}
 
@@ -122,10 +113,8 @@ func (p *Pflag) Read() (map[string]any, error) {
 		// If the default value of the flag was never changed by the user,
 		// it should not override the value in the conf map (if it exists in the first place).
 		if changed != nil {
-			if _, ok := changed[key]; !ok {
-				if p.opt.KeyMap.Exists(key) {
-					return
-				}
+			if _, ok := changed[f.Name]; !ok && p.opt.KeyMap.Exists(key) {
+				return
 			}
 		}
 
