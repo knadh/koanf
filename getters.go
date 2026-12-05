@@ -51,6 +51,19 @@ func (ko *Koanf) Int64s(path string) []int64 {
 			out = append(out, i)
 		}
 		return out
+	case []string:
+		out = make([]int64, 0, len(v))
+		for _, vi := range v {
+			i, err := toInt64(vi)
+
+			// On error, return as it's not a valid
+			// int slice.
+			if err != nil {
+				return []int64{}
+			}
+			out = append(out, i)
+		}
+		return out
 	case []any:
 		out = make([]int64, 0, len(v))
 		for _, vi := range v {
@@ -180,6 +193,20 @@ func (ko *Koanf) Ints(path string) []int {
 			out = append(out, int(vi))
 		}
 		return out
+	case []string:
+		out = make([]int, 0, len(v))
+		for _, vi := range v {
+			i, err := toInt64(vi)
+
+			// On error, return as it's not a valid
+			// int slice.
+			if err != nil || int64(int(i)) != i {
+				return []int{}
+			}
+
+			out = append(out, int(i))
+		}
+		return out
 	case []any:
 		out = make([]int, 0, len(v))
 		for _, vi := range v {
@@ -270,6 +297,19 @@ func (ko *Koanf) Float64s(path string) []float64 {
 	switch v := o.(type) {
 	case []float64:
 		return v
+	case []string:
+		out = make([]float64, 0, len(v))
+		for _, vi := range v {
+			i, err := toFloat64(vi)
+
+			// On error, return as it's not a valid
+			// float slice.
+			if err != nil {
+				return []float64{}
+			}
+			out = append(out, i)
+		}
+		return out
 	case []any:
 		out = make([]float64, 0, len(v))
 		for _, vi := range v {
@@ -617,6 +657,16 @@ func (ko *Koanf) Bools(path string) []bool {
 	var out []bool
 	switch v := o.(type) {
 	case []any:
+		out = make([]bool, 0, len(v))
+		for _, u := range v {
+			b, err := toBool(u)
+			if err != nil {
+				return nil
+			}
+			out = append(out, b)
+		}
+		return out
+	case []string:
 		out = make([]bool, 0, len(v))
 		for _, u := range v {
 			b, err := toBool(u)

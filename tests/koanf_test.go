@@ -1206,6 +1206,19 @@ func TestBoolsNativeSlice(t *testing.T) {
 	assert.Equal([]bool{true, false, true}, k.Bools("bools"))
 }
 
+func TestBoolsStringSlice(t *testing.T) {
+	assert := assert.New(t)
+
+	k := koanf.New(delim)
+	assert.NoError(k.Load(confmap.Provider(map[string]any{
+		"bools":   []string{"true", "false", "1"},
+		"invalid": []string{"true", "abc"},
+	}, "."), nil))
+
+	assert.Equal([]bool{true, false, true}, k.Bools("bools"))
+	assert.Empty(k.Bools("invalid"))
+}
+
 func TestBoolMapNativeMap(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
