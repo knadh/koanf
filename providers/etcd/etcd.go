@@ -12,7 +12,8 @@ type Config struct {
 	// etcd endpoints
 	Endpoints []string
 
-	// timeout
+	// DialTimeout is passed to clientv3 as the dial timeout and also bounds
+	// each Read(). 0 means no timeout: Read() waits until etcd answers.
 	DialTimeout time.Duration
 
 	// prefix request option
