@@ -112,6 +112,7 @@ func (k *Kiln) Read() (map[string]any, error) {
 			}
 
 			out[key] = transformedValue
+			continue
 		}
 
 		out[key] = val
