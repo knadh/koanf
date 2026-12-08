@@ -78,6 +78,36 @@ func TestCliFlag(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestCliFlagUintAndInt64SliceValues(t *testing.T) {
+	var all map[string]any
+	cliApp := cli.App{
+		Name: "app",
+		Flags: []cli.Flag{
+			&cli.Int64SliceFlag{Name: "ids"},
+			&cli.UintFlag{Name: "workers"},
+			&cli.Uint64Flag{Name: "max-bytes"},
+			&cli.UintSliceFlag{Name: "ports"},
+			&cli.Uint64SliceFlag{Name: "shards"},
+		},
+		Action: func(ctx *cli.Context) error {
+			k := koanf.New(".")
+			require.NoError(t, k.Load(Provider(ctx, "."), nil))
+			all = k.All()
+			return nil
+		},
+	}
+
+	require.NoError(t, cliApp.Run([]string{"app", "--ids", "1", "--ids", "2", "--workers", "4",
+		"--max-bytes", "1024", "--ports", "80", "--shards", "7"}))
+	require.Equal(t, map[string]any{
+		"app.ids":       []int64{1, 2},
+		"app.workers":   uint(4),
+		"app.max-bytes": uint64(1024),
+		"app.ports":     []uint{80},
+		"app.shards":    []uint64{7},
+	}, all)
+}
+
 func TestCliFlagParentFlagsInSubcommand(t *testing.T) {
 	run := func(t *testing.T, args []string) map[string]any {
 		var all map[string]any

@@ -131,6 +131,16 @@ func getFlagValue(ctx *cli.Context, flag cli.Flag, name string) any {
 		return ctx.Int64(name)
 	case *cli.IntSliceFlag:
 		return ctx.IntSlice(name)
+	case *cli.Int64SliceFlag:
+		return ctx.Int64Slice(name)
+	case *cli.UintFlag:
+		return ctx.Uint(name)
+	case *cli.Uint64Flag:
+		return ctx.Uint64(name)
+	case *cli.UintSliceFlag:
+		return ctx.UintSlice(name)
+	case *cli.Uint64SliceFlag:
+		return ctx.Uint64Slice(name)
 	case *cli.Float64Flag:
 		return ctx.Float64(name)
 	case *cli.Float64SliceFlag:
