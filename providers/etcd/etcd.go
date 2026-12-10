@@ -12,7 +12,8 @@ type Config struct {
 	// etcd endpoints
 	Endpoints []string
 
-	// timeout
+	// DialTimeout is passed to clientv3 as the dial timeout and also bounds
+	// each Read(). 0 means no timeout: Read() waits until etcd answers.
 	DialTimeout time.Duration
 
 	// prefix request option
@@ -56,8 +57,13 @@ func (e *Etcd) ReadBytes() ([]byte, error) {
 
 // Read returns a nested config map.
 func (e *Etcd) Read() (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), e.cfg.DialTimeout)
-	defer cancel()
+	// A zero DialTimeout means no timeout, as in clientv3.Config.
+	ctx := context.Background()
+	if e.cfg.DialTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, e.cfg.DialTimeout)
+		defer cancel()
+	}
 
 	var resp *clientv3.GetResponse
 	if e.cfg.Prefix {
