@@ -108,6 +108,34 @@ func TestCliFlagUintAndInt64SliceValues(t *testing.T) {
 	}, all)
 }
 
+func TestCliFlagMultiFlagValues(t *testing.T) {
+	var all map[string]any
+	cliApp := cli.App{
+		Name: "app",
+		Flags: []cli.Flag{
+			&cli.MultiStringFlag{Target: &cli.StringSliceFlag{Name: "tags"}},
+			&cli.MultiIntFlag{Target: &cli.IntSliceFlag{Name: "ports"}},
+			&cli.MultiInt64Flag{Target: &cli.Int64SliceFlag{Name: "ids"}},
+			&cli.MultiFloat64Flag{Target: &cli.Float64SliceFlag{Name: "weights"}},
+		},
+		Action: func(ctx *cli.Context) error {
+			k := koanf.New(".")
+			require.NoError(t, k.Load(Provider(ctx, "."), nil))
+			all = k.All()
+			return nil
+		},
+	}
+
+	require.NoError(t, cliApp.Run([]string{"app", "--tags", "x", "--tags", "y", "--ports", "80",
+		"--ids", "3", "--weights", "0.5"}))
+	require.Equal(t, map[string]any{
+		"app.tags":    []string{"x", "y"},
+		"app.ports":   []int{80},
+		"app.ids":     []int64{3},
+		"app.weights": []float64{0.5},
+	}, all)
+}
+
 func TestCliFlagParentFlagsInSubcommand(t *testing.T) {
 	run := func(t *testing.T, args []string) map[string]any {
 		var all map[string]any
