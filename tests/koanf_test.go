@@ -1639,3 +1639,20 @@ func TestCutCopySlicesRetainConf(t *testing.T) {
 		})
 	}
 }
+
+// TestMapKeysNonMapValues pins the documented promise on MapKeys: a path that
+// is not a map yields an empty slice. Two shapes reach the reflection branch and
+// neither was covered: a value that is not a map at all, and a map whose keys are
+// not strings. Both must return empty rather than inspect the value's type.
+func TestMapKeysNonMapValues(t *testing.T) {
+	k := koanf.New(".")
+	k.Set("scalar", 42)
+	k.Set("strs", []string{"a", "b"})
+	k.Set("intkeys", map[int]string{1: "one", 2: "two"})
+	k.Set("strkeys", map[string]int{"b": 2, "a": 1})
+
+	assert.Equal(t, []string{}, k.MapKeys("scalar"), "a scalar has no map keys")
+	assert.Equal(t, []string{}, k.MapKeys("strs"), "a slice has no map keys")
+	assert.Equal(t, []string{}, k.MapKeys("intkeys"), "a map with non-string keys has no map keys")
+	assert.Equal(t, []string{"a", "b"}, k.MapKeys("strkeys"), "a map with string keys reports them sorted")
+}
