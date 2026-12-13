@@ -513,7 +513,7 @@ func toInt64(v any) (int64, error) {
 	}
 
 	// Force it to a string and try to convert.
-	s := fmt.Sprintf("%v", v)
+	s := valueString(v)
 
 	// Try parsing as int64 first, and on failure, attempt float64 parsing.
 	// Parsing directly as float64, when the number is beyond its upper limit (2^53)
@@ -559,7 +559,7 @@ func toFloat64(v any) (float64, error) {
 	}
 
 	// Force it to a string and try to convert.
-	f, err := strconv.ParseFloat(fmt.Sprintf("%v", v), 64)
+	f, err := strconv.ParseFloat(valueString(v), 64)
 	if err != nil {
 		return 0, err
 	}
@@ -576,11 +576,21 @@ func toBool(v any) (bool, error) {
 	}
 
 	// Force it to a string and try to convert.
-	b, err := strconv.ParseBool(fmt.Sprintf("%v", v))
+	b, err := strconv.ParseBool(valueString(v))
 	if err != nil {
 		return b, err
 	}
 	return b, nil
+}
+
+// valueString returns the string form of a config value for parsing.
+// A []byte value is the text itself, not the "[104 105]" decimal list
+// that fmt.Sprintf("%v", ...) produces for a byte slice.
+func valueString(v any) string {
+	if b, ok := v.([]byte); ok {
+		return string(b)
+	}
+	return fmt.Sprintf("%v", v)
 }
 
 // populateKeyParts iterates a key map and generates all possible

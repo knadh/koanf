@@ -1073,6 +1073,30 @@ func TestTimeUnixEpoch(t *testing.T) {
 	}
 }
 
+func TestByteSliceValues(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Load(confmap.Provider(map[string]any{
+		"name":    []byte("parent1"),
+		"raw":     []byte{0, 1, 255},
+		"id":      []byte("1234"),
+		"ratio":   []byte("1.5"),
+		"on":      []byte("true"),
+		"names":   []any{[]byte("a"), "b"},
+		"strmap":  map[string]any{"key": []byte("val")},
+		"timeout": []byte("3s"),
+	}, delim), nil))
+
+	assert.Equal(t, "parent1", k.String("name"))
+	assert.Equal(t, []byte("parent1"), k.Bytes("name"))
+	assert.Equal(t, []byte{0, 1, 255}, k.Bytes("raw"))
+	assert.Equal(t, int64(1234), k.Int64("id"))
+	assert.Equal(t, 1.5, k.Float64("ratio"))
+	assert.Equal(t, true, k.Bool("on"))
+	assert.Equal(t, []string{"a", "b"}, k.Strings("names"))
+	assert.Equal(t, map[string]string{"key": "val"}, k.StringMap("strmap"))
+	assert.Equal(t, 3*time.Second, k.Duration("timeout"))
+}
+
 func TestMustGetTypes(t *testing.T) {
 	assert := assert.New(t)
 	for _, c := range cases {
