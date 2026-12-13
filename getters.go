@@ -409,8 +409,11 @@ func (ko *Koanf) MustTime(path, layout string) time.Time {
 // does not exist or if the value is not a valid string.
 func (ko *Koanf) String(path string) string {
 	if v := ko.Get(path); v != nil {
-		if i, ok := v.(string); ok {
+		switch i := v.(type) {
+		case string:
 			return i
+		case []byte:
+			return string(i)
 		}
 		return fmt.Sprintf("%v", v)
 	}
@@ -441,9 +444,12 @@ func (ko *Koanf) Strings(path string) []string {
 	case []any:
 		out = make([]string, 0, len(v))
 		for _, u := range v {
-			if s, ok := u.(string); ok {
+			switch s := u.(type) {
+			case string:
 				out = append(out, s)
-			} else {
+			case []byte:
+				out = append(out, string(s))
+			default:
 				out = append(out, fmt.Sprintf("%v", u))
 			}
 		}
@@ -485,12 +491,19 @@ func (ko *Koanf) StringMap(path string) map[string]string {
 		for k, v := range mp {
 			out[k] = v
 		}
+	case map[string][]byte:
+		out = make(map[string]string, len(mp))
+		for k, v := range mp {
+			out[k] = string(v)
+		}
 	case map[string]any:
 		out = make(map[string]string, len(mp))
 		for k, v := range mp {
 			switch s := v.(type) {
 			case string:
 				out[k] = s
+			case []byte:
+				out[k] = string(s)
 			default:
 				// There's a non string type. Return.
 				return map[string]string{}
