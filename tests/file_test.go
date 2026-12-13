@@ -35,7 +35,11 @@ func TestWatchFile(t *testing.T) {
 	require.NoError(t, k.Load(f, json.Parser()))
 
 	// Watch for changes.
-	changedC := make(chan error, 1)
+	type change struct {
+		event any
+		err   error
+	}
+	changedC := make(chan change, 1)
 	require.NoError(t, f.Watch(func(event any, err error) {
 		if err == nil {
 			// Reload the config.
@@ -43,7 +47,7 @@ func TestWatchFile(t *testing.T) {
 		}
 
 		select {
-		case changedC <- err:
+		case changedC <- change{event: event, err: err}:
 		default:
 		}
 	}))
@@ -56,8 +60,9 @@ func TestWatchFile(t *testing.T) {
 	require.NoError(t, os.Rename(tmpWriteFile, tmpFile))
 
 	select {
-	case err := <-changedC:
-		require.NoError(t, err)
+	case got := <-changedC:
+		require.NoError(t, got.err)
+		assert.NotNil(got.event, "file watch callback should include the event")
 		assert.Equal("name2", k.String("parent.name"), "file watch reload didn't change config")
 	case <-time.After(10 * time.Second):
 		assert.Fail("timeout waiting for file watch trigger")
@@ -164,8 +169,6 @@ func TestWatchFileSymlink(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(1) // our assurance that cb is called max once
 	f.Watch(func(event any, err error) {
-		// The File watcher always returns a nil `event`, which can
-		// be ignored.
 		if err != nil {
 			// TODO: make use of Error Wrapping-Scheme and assert.ErrorIs() checks as of go v1.13
 			assert.Condition(func() bool {
@@ -246,8 +249,6 @@ func TestWatchFileDirectorySymlink(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(1) // our assurance that cb is called max once
 	f.Watch(func(event any, err error) {
-		// The File watcher always returns a nil `event`, which can
-		// be ignored.
 		if err != nil {
 			// TODO: make use of Error Wrapping-Scheme and assert.ErrorIs() checks as of go v1.13
 			assert.Condition(func() bool {
