@@ -232,6 +232,62 @@ func Test_K8SMount_Read_MissingDir(t *testing.T) {
 	)
 }
 
+func Test_K8SMount_Read_TransformFuncSkipsNonFiles(t *testing.T) {
+	t.Run("empty mount", func(t *testing.T) {
+		dir := t.TempDir()
+		var called []string
+		provider := k8smount.Provider(dir, testDelim, k8smount.Opt{
+			TransformFunc: func(k, v string) (string, any) {
+				called = append(called, k)
+				return "app." + k, v
+			},
+		})
+
+		got, err := provider.Read()
+
+		require.NoError(t, err)
+		assert.Empty(t, called)
+		assert.Equal(t, map[string]any{}, got)
+	})
+
+	t.Run("volume mount with nested dir and dangling symlink", func(t *testing.T) {
+		now := time.Now()
+		dir := t.TempDir()
+		require.NoError(t, writeVolumeMountAt(t, now, dir, map[string]string{
+			"a_foo":         "foo-value",
+			"database/host": "localhost",
+			"empty":         "",
+			"deleted":       "stale",
+		}))
+
+		// Simulate a deleted key whose symlink still points into ..data.
+		name := now.UTC().Format(mountTimeFmt)
+		require.NoError(t, os.Remove(filepath.Join(dir, name, "deleted")))
+
+		var called []string
+		provider := k8smount.Provider(dir, testDelim, k8smount.Opt{
+			TransformFunc: func(k, v string) (string, any) {
+				called = append(called, k)
+				return "app." + k, v
+			},
+		})
+
+		got, err := provider.Read()
+
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []string{"a_foo", "database.host", "empty"}, called)
+		assert.Equal(t, map[string]any{
+			"app": map[string]any{
+				"a_foo": "foo-value",
+				"empty": "",
+				"database": map[string]any{
+					"host": "localhost",
+				},
+			},
+		}, got)
+	})
+}
+
 func Test_K8SMount_Watch_Success(t *testing.T) {
 	// arrange
 	dir := t.TempDir()
