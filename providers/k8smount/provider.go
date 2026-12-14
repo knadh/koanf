@@ -106,6 +106,9 @@ func (k *K8SMount) Read() (map[string]any, error) {
 		if err != nil {
 			return err
 		}
+		if key == "" {
+			return nil
+		}
 
 		var val any
 
