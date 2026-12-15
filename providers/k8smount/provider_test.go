@@ -86,6 +86,17 @@ func Test_K8SMount_Read_WithFiles(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func Test_K8SMount_Read_RelativeMount(t *testing.T) {
+	t.Chdir(t.TempDir())
+	require.NoError(t, writeFile(t, filepath.Join("cfg", "cfg"), ""))
+	require.NoError(t, writeFile(t, filepath.Join("cfg", "cfgmode"), "debug"))
+
+	got, err := k8smount.Provider("cfg", testDelim, k8smount.Opt{}).Read()
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"cfg": "", "cfgmode": "debug"}, got)
+}
+
 func Test_K8SMount_Read_WithVolumeMount(t *testing.T) {
 	tests := map[string]struct {
 		have          map[string]string

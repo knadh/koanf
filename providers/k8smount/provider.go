@@ -177,8 +177,8 @@ func (k *K8SMount) walkDir(mountFS fs.FS, path string, d fs.DirEntry, err error)
 		return "", "", fmt.Errorf("failed to read file: %w", err)
 	}
 
-	key := strings.TrimPrefix(path, k.mount)
-	return key, string(content), nil
+	// WalkDir on root.FS() already yields paths relative to the mount.
+	return path, string(content), nil
 }
 
 // Watch starts a watcher in a goroutine for the files under the mount point and calls the given
