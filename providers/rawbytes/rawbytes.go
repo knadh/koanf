@@ -22,7 +22,9 @@ func Provider(b []byte) *RawBytes {
 
 // ReadBytes returns the raw bytes for parsing.
 func (r *RawBytes) ReadBytes() ([]byte, error) {
-	return r.b, nil
+	b := make([]byte, len(r.b))
+	copy(b, r.b)
+	return b, nil
 }
 
 // Read is not supported by rawbytes provider.
