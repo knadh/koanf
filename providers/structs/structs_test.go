@@ -124,3 +124,15 @@ func TestStructs_Read(t *testing.T) {
 		})
 	}
 }
+
+func TestStructs_ReadNilPointer(t *testing.T) {
+	var input *testStruct
+
+	got, err := Provider(input, "koanf").Read()
+	if err == nil {
+		t.Fatal("Read() error = nil, want an error for a nil pointer")
+	}
+	if got != nil {
+		t.Fatalf("Read() map = %#v, want nil", got)
+	}
+}
