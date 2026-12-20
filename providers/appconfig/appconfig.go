@@ -143,16 +143,18 @@ func (ac *AppConfig) Watch(cb func(event any, err error)) error {
 				break loop
 			}
 
-			// Check if the configuration has been updated.
-			if len(conf.Content) == 0 {
-				// Configuration is not updated and we have the latest version.
-				// Sleep for WatchInterval and retry watcher.
-				time.Sleep(ac.config.WatchInterval)
-				continue
+			// Content is returned only if the configuration has been updated.
+			if len(conf.Content) > 0 {
+				// Remember the version so that the same update isn't reported
+				// again if the callback doesn't reload the configuration.
+				ac.input.ClientConfigurationVersion = conf.ConfigurationVersion
+
+				// Trigger event.
+				cb(nil, nil)
 			}
 
-			// Trigger event.
-			cb(nil, nil)
+			// Sleep for WatchInterval and retry watcher.
+			time.Sleep(ac.config.WatchInterval)
 		}
 	}()
 
