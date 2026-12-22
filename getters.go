@@ -376,11 +376,22 @@ func (ko *Koanf) MustDuration(path string) time.Duration {
 
 // Time attempts to parse the value of a given key path and return time.Time
 // representation. If the value is numeric, it is treated as a UNIX timestamp
-// and if it's string, a parse is attempted with the given layout.
+// and if it's string, a parse is attempted with the given layout. A string that
+// does not match the layout but is numeric is also treated as a UNIX timestamp.
 func (ko *Koanf) Time(path, layout string) time.Time {
+	v := ko.Get(path)
+
+	// A string that matches the layout wins over a UNIX timestamp, so that
+	// digit-only layouts such as "20060102" are not read as seconds.
+	if s, ok := v.(string); ok && s != "" {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t
+		}
+	}
+
 	// Unix timestamp?
-	if v, err := toInt64(ko.Get(path)); err == nil {
-		return time.Unix(v, 0)
+	if i, err := toInt64(v); err == nil {
+		return time.Unix(i, 0)
 	}
 
 	// String representation.

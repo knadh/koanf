@@ -1073,6 +1073,35 @@ func TestTimeUnixEpoch(t *testing.T) {
 	}
 }
 
+// A string that matches the layout is a formatted time, even when it is all
+// digits and so could also be read as a UNIX timestamp.
+func TestTimeDigitStringLayout(t *testing.T) {
+	for _, c := range []struct {
+		layout, value string
+		want          time.Time
+	}{
+		{"20060102", "20240115", time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC)},
+		{"200601", "202401", time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)},
+		{"2006", "2024", time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)},
+		{"150405", "093015", time.Date(0, 1, 1, 9, 30, 15, 0, time.UTC)},
+	} {
+		t.Run(c.layout, func(t *testing.T) {
+			k := koanf.New(delim)
+			require.NoError(t, k.Load(confmap.Provider(map[string]any{"date": c.value}, delim), nil))
+
+			assert.Equal(t, c.want, k.Time("date", c.layout))
+			assert.NotPanics(t, func() {
+				assert.Equal(t, c.want, k.MustTime("date", c.layout))
+			})
+		})
+	}
+
+	// A digit string that does not fit the layout is still a UNIX timestamp.
+	k := koanf.New(delim)
+	require.NoError(t, k.Load(confmap.Provider(map[string]any{"ts": "1700000000"}, delim), nil))
+	assert.Equal(t, time.Unix(1700000000, 0), k.Time("ts", "20060102"))
+}
+
 func TestMustGetTypes(t *testing.T) {
 	assert := assert.New(t)
 	for _, c := range cases {
