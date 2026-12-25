@@ -96,9 +96,9 @@ func Unflatten(m map[string]any, delim string) map[string]any {
 		// Iterate through key parts, for eg:, parent.child.key
 		// will be ["parent", "child", "key"]
 		for _, k := range keys[:len(keys)-1] {
-			// Create the key if it doesn't exist.
+			// A typed nil map also needs to be initialized before adding children.
 			sub, ok := next[k].(map[string]any)
-			if !ok {
+			if !ok || sub == nil {
 				sub = make(map[string]any)
 				next[k] = sub
 			}

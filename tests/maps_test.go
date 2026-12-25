@@ -155,6 +155,11 @@ func TestUnflattenNestedOrder(t *testing.T) {
 			map[string]any{"parent": map[string]any{"child": map[string]any{"key": 3}}},
 		},
 		{
+			"colliding key has a typed nil map",
+			map[string]any{"parent": map[string]any(nil), "parent.child": 2},
+			map[string]any{"parent": map[string]any{"child": 2}},
+		},
+		{
 			"colliding key already has a map",
 			map[string]any{"parent": map[string]any{"other": 1}, "parent.child": 2},
 			map[string]any{"parent": map[string]any{"other": 1, "child": 2}},
