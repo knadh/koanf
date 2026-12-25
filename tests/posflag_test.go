@@ -1,6 +1,7 @@
 package koanf_test
 
 import (
+	"net"
 	"strings"
 	"testing"
 
@@ -107,4 +108,40 @@ func TestIssue100(t *testing.T) {
 	require.Equal(t, map[string]string{"k": "v"}, maps.String)
 	require.Equal(t, map[string]int{"k": 1}, maps.Int)
 	require.Equal(t, map[string]int64{"k": 2}, maps.Int64)
+}
+
+func TestPosflagIPNetSlice(t *testing.T) {
+	_, cidr1, err := net.ParseCIDR("10.0.0.0/8")
+	require.NoError(t, err)
+	_, cidr2, err := net.ParseCIDR("192.168.0.0/16")
+	require.NoError(t, err)
+	_, cidr3, err := net.ParseCIDR("fd00::/8")
+	require.NoError(t, err)
+
+	fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	fs.IPNetSlice("default_cidrs", []net.IPNet{*cidr1, *cidr2}, "")
+	fs.IPNetSlice("empty_cidrs", nil, "")
+	fs.IPNetSlice("set_cidrs", nil, "")
+	require.NoError(t, fs.Set("set_cidrs", "10.0.0.0/8,fd00::/8"))
+
+	require.Equal(t, []net.IPNet{*cidr1, *cidr2}, posflag.FlagVal(fs, fs.Lookup("default_cidrs")))
+	require.Equal(t, []net.IPNet{}, posflag.FlagVal(fs, fs.Lookup("empty_cidrs")))
+	require.Equal(t, []net.IPNet{*cidr1, *cidr3}, posflag.FlagVal(fs, fs.Lookup("set_cidrs")))
+
+	k := koanf.New(".")
+	require.NoError(t, k.Load(posflag.Provider(fs, ".", k), nil))
+
+	require.Equal(t, []net.IPNet{*cidr1, *cidr2}, k.Get("default_cidrs"))
+	require.Equal(t, []net.IPNet{}, k.Get("empty_cidrs"))
+	require.Equal(t, []net.IPNet{*cidr1, *cidr3}, k.Get("set_cidrs"))
+
+	var out struct {
+		DefaultCIDRs []net.IPNet `koanf:"default_cidrs"`
+		EmptyCIDRs   []net.IPNet `koanf:"empty_cidrs"`
+		SetCIDRs     []net.IPNet `koanf:"set_cidrs"`
+	}
+	require.NoError(t, k.Unmarshal("", &out))
+	require.Equal(t, []net.IPNet{*cidr1, *cidr2}, out.DefaultCIDRs)
+	require.Equal(t, []net.IPNet{}, out.EmptyCIDRs)
+	require.Equal(t, []net.IPNet{*cidr1, *cidr3}, out.SetCIDRs)
 }
