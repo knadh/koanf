@@ -1266,6 +1266,30 @@ func TestBoolsNativeSlice(t *testing.T) {
 	assert.Equal([]bool{true, false, true}, k.Bools("bools"))
 }
 
+func TestBoolsStringSlice(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Set("bools", []string{"true", "false", "1"}))
+	assert.Equal(t, []bool{true, false, true}, k.Bools("bools"))
+	require.NoError(t, k.Set("bools", []string{"true", "abc"}))
+	assert.Empty(t, k.Bools("bools"))
+}
+
+func TestBoolsInvalidElement(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Load(confmap.Provider(map[string]any{
+		"bools":   []any{"true", "notabool"},
+		"boolmap": map[string]any{"ok": "true", "bad": "notabool"},
+	}, delim), nil))
+
+	assert.Empty(t, k.Bools("bools"))
+	assert.Empty(t, k.BoolMap("boolmap"))
+
+	// The same values loaded from JSON go through the same path.
+	k2 := koanf.New(delim)
+	require.NoError(t, k2.Load(rawbytes.Provider([]byte(`{"bools": ["true", "notabool"]}`)), json.Parser()))
+	assert.Empty(t, k2.Bools("bools"))
+}
+
 func TestBoolMapNativeMap(t *testing.T) {
 	for _, tt := range []struct {
 		name  string

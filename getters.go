@@ -38,6 +38,16 @@ func (ko *Koanf) Int64s(path string) []int64 {
 	switch v := o.(type) {
 	case []int64:
 		return v
+	case []string:
+		out = make([]int64, len(v))
+		for i, s := range v {
+			n, err := toInt64(s)
+			if err != nil {
+				return []int64{}
+			}
+			out[i] = n
+		}
+		return out
 	case []int:
 		out = make([]int64, 0, len(v))
 		for _, vi := range v {
@@ -170,6 +180,16 @@ func (ko *Koanf) Ints(path string) []int {
 	switch v := o.(type) {
 	case []int:
 		return v
+	case []string:
+		out = make([]int, len(v))
+		for i, s := range v {
+			n, err := toInt64(s)
+			if err != nil || int64(int(n)) != n {
+				return []int{}
+			}
+			out[i] = int(n)
+		}
+		return out
 	case []int64:
 		out = make([]int, 0, len(v))
 		for _, vi := range v {
@@ -270,6 +290,28 @@ func (ko *Koanf) Float64s(path string) []float64 {
 	switch v := o.(type) {
 	case []float64:
 		return v
+	case []int:
+		out = make([]float64, len(v))
+		for i, n := range v {
+			out[i] = float64(n)
+		}
+		return out
+	case []int64:
+		out = make([]float64, len(v))
+		for i, n := range v {
+			out[i] = float64(n)
+		}
+		return out
+	case []string:
+		out = make([]float64, len(v))
+		for i, s := range v {
+			n, err := toFloat64(s)
+			if err != nil {
+				return []float64{}
+			}
+			out[i] = n
+		}
+		return out
 	case []any:
 		out = make([]float64, 0, len(v))
 		for _, vi := range v {
@@ -314,6 +356,16 @@ func (ko *Koanf) Float64Map(path string) map[string]float64 {
 	case map[string]float64:
 		for k, v := range mp {
 			out[k] = v
+		}
+		return out
+	case map[string]int:
+		for k, v := range mp {
+			out[k] = float64(v)
+		}
+		return out
+	case map[string]int64:
+		for k, v := range mp {
+			out[k] = float64(v)
 		}
 		return out
 	}
@@ -633,6 +685,16 @@ func (ko *Koanf) Bools(path string) []bool {
 				return nil
 			}
 			out = append(out, b)
+		}
+		return out
+	case []string:
+		out = make([]bool, len(v))
+		for i, s := range v {
+			b, err := toBool(s)
+			if err != nil {
+				return nil
+			}
+			out[i] = b
 		}
 		return out
 	case []bool:
