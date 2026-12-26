@@ -12,7 +12,7 @@ type Config struct {
 	// etcd endpoints
 	Endpoints []string
 
-	// timeout
+	// DialTimeout bounds dialing and each Read. Zero means no timeout.
 	DialTimeout time.Duration
 
 	// prefix request option
@@ -56,8 +56,12 @@ func (e *Etcd) ReadBytes() ([]byte, error) {
 
 // Read returns a nested config map.
 func (e *Etcd) Read() (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), e.cfg.DialTimeout)
-	defer cancel()
+	ctx := context.Background()
+	if e.cfg.DialTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, e.cfg.DialTimeout)
+		defer cancel()
+	}
 
 	var resp *clientv3.GetResponse
 	if e.cfg.Prefix {
@@ -94,21 +98,29 @@ func (e *Etcd) Read() (map[string]any, error) {
 }
 
 func (e *Etcd) Watch(cb func(event any, err error)) error {
-	var w clientv3.WatchChan
-
 	go func() {
+		var w clientv3.WatchChan
 		if e.cfg.Prefix {
 			w = e.client.Watch(context.Background(), e.cfg.Key, clientv3.WithPrefix())
 		} else {
 			w = e.client.Watch(context.Background(), e.cfg.Key)
 		}
 
-		for wresp := range w {
-			for _, ev := range wresp.Events {
-				cb(ev, nil)
-			}
-		}
+		watchResponses(w, cb)
 	}()
 
 	return nil
+}
+
+func watchResponses(w clientv3.WatchChan, cb func(any, error)) {
+	for resp := range w {
+		if err := resp.Err(); err != nil {
+			cb(nil, err)
+			return
+		}
+		for _, ev := range resp.Events {
+			cb(ev, nil)
+		}
+	}
+	cb(nil, errors.New("etcd watch channel closed"))
 }
