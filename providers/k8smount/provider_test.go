@@ -86,6 +86,17 @@ func Test_K8SMount_Read_WithFiles(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func Test_K8SMount_Read_RelativeMount(t *testing.T) {
+	t.Chdir(t.TempDir())
+	require.NoError(t, writeFile(t, filepath.Join("cfg", "cfg"), ""))
+	require.NoError(t, writeFile(t, filepath.Join("cfg", "cfgmode"), "debug"))
+
+	got, err := k8smount.Provider("cfg", testDelim, k8smount.Opt{}).Read()
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"cfg": "", "cfgmode": "debug"}, got)
+}
+
 func Test_K8SMount_Read_WithVolumeMount(t *testing.T) {
 	tests := map[string]struct {
 		have          map[string]string
@@ -230,6 +241,40 @@ func Test_K8SMount_Read_MissingDir(t *testing.T) {
 		err,
 		`failed to open mount: open /does/not/exist: no such file or directory`,
 	)
+}
+
+func Test_K8SMount_Read_TransformFuncSkipsNonFiles(t *testing.T) {
+	dir := t.TempDir()
+	var called []string
+	provider := k8smount.Provider(dir, testDelim, k8smount.Opt{
+		TransformFunc: func(k, v string) (string, any) {
+			called = append(called, k)
+			return "app." + k, v
+		},
+	})
+
+	got, err := provider.Read()
+	require.NoError(t, err)
+	assert.Empty(t, called)
+	assert.Equal(t, map[string]any{}, got)
+
+	require.NoError(t, writeVolumeMount(t, dir, map[string]string{
+		"a_foo":         "foo-value",
+		"database/host": "localhost",
+		"empty":         "",
+		"deleted":       "stale",
+	}))
+	// Leave a dangling symlink for a deleted key.
+	require.NoError(t, os.Remove(filepath.Join(dir, dataDir, "deleted")))
+
+	got, err = provider.Read()
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"a_foo", "database.host", "empty"}, called)
+	assert.Equal(t, map[string]any{"app": map[string]any{
+		"a_foo":    "foo-value",
+		"database": map[string]any{"host": "localhost"},
+		"empty":    "",
+	}}, got)
 }
 
 func Test_K8SMount_Watch_Success(t *testing.T) {

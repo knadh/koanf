@@ -103,13 +103,13 @@ func (k *K8SMount) Read() (map[string]any, error) {
 			// fs.WalkDir doesn't follow symlinks, except for the root it is given.
 			return fs.WalkDir(mountFS, path, walk)
 		}
-		if err != nil {
+		if err != nil || key == "" {
 			return err
 		}
 
 		var val any
 
-		key = strings.ReplaceAll(key, string(filepath.Separator), k.delim)
+		key = strings.ReplaceAll(key, "/", k.delim)
 		if k.transformFunc != nil {
 			key, val = k.transformFunc(key, value)
 		} else {
@@ -177,8 +177,8 @@ func (k *K8SMount) walkDir(mountFS fs.FS, path string, d fs.DirEntry, err error)
 		return "", "", fmt.Errorf("failed to read file: %w", err)
 	}
 
-	key := strings.TrimPrefix(path, k.mount)
-	return key, string(content), nil
+	// WalkDir already supplies paths relative to the mount.
+	return path, string(content), nil
 }
 
 // Watch starts a watcher in a goroutine for the files under the mount point and calls the given
