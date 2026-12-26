@@ -128,3 +128,14 @@ func TestPosflagIPNetSlice(t *testing.T) {
 	require.Equal(t, []net.IPNet{*v4}, k.Get("default"))
 	require.Equal(t, []net.IPNet{*v4, *v6}, k.Get("set"))
 }
+
+func TestPosflagAliasDefault(t *testing.T) {
+	fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	fs.String("log-level", "info", "")
+	fs.String("log_level", "info", "")
+	require.NoError(t, fs.Parse([]string{"--log-level=debug"}))
+
+	k := koanf.New(".")
+	require.NoError(t, k.Load(posflag.ProviderWithValue(fs, ".", k, posflagCallback), nil))
+	require.Equal(t, "debug", k.String("log_level"))
+}

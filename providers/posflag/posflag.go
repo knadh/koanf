@@ -90,6 +90,7 @@ func ProviderWithFlag(f *pflag.FlagSet, delim string, ko KoanfIntf, cb func(f *p
 // Read reads the flag variables and returns a nested conf map.
 func (p *Posflag) Read() (map[string]any, error) {
 	mp := make(map[string]any)
+	explicit := make(map[string]bool, p.flagset.NFlag())
 	p.flagset.VisitAll(func(f *pflag.Flag) {
 		var (
 			key = f.Name
@@ -113,19 +114,14 @@ func (p *Posflag) Read() (map[string]any, error) {
 			return
 		}
 
-		// If the default value of the flag was never changed by the user,
-		// it should not override the value in the conf map (if it exists in the first place).
-		if !f.Changed {
-			if p.ko != nil {
-				if p.ko.Exists(key) {
-					return
-				}
-			} else {
-				return
-			}
+		// A callback can map several flags to the same key. Don't let a
+		// default overwrite an explicit flag or an existing config value.
+		if f.Changed {
+			explicit[key] = true
+		} else if explicit[key] || p.ko == nil || p.ko.Exists(key) {
+			return
 		}
 
-		// No callback. Use the key and value as-is.
 		mp[key] = val
 	})
 
