@@ -4,6 +4,7 @@ package structs
 
 import (
 	"errors"
+	"reflect"
 
 	"github.com/fatih/structs"
 
@@ -36,6 +37,14 @@ func (s *Structs) ReadBytes() ([]byte, error) {
 
 // Read reads the struct and returns a nested config map.
 func (s *Structs) Read() (map[string]any, error) {
+	v := reflect.ValueOf(s.s)
+	for v.Kind() == reflect.Ptr {
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.Struct {
+		return nil, errors.New("structs provider requires a non-nil struct or pointer to a struct")
+	}
+
 	ns := structs.New(s.s)
 	ns.TagName = s.tag
 

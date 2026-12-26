@@ -44,6 +44,8 @@ func TestStructs_Read(t *testing.T) {
 		want    map[string]any
 		wantErr bool
 	}{
+		{name: "nil", wantErr: true},
+		{name: "nil pointer", fields: fields{s: (*testStruct)(nil)}, wantErr: true},
 		{
 			name: "read",
 			fields: fields{

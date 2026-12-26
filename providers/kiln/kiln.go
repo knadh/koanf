@@ -90,32 +90,24 @@ func (k *Kiln) Read() (map[string]any, error) {
 	}
 	defer cleanup()
 
+	return k.parse(vars), nil
+}
+
+func (k *Kiln) parse(vars map[string][]byte) map[string]any {
 	out := make(map[string]any)
 	for key, value := range vars {
-		if k.prefix != "" {
-			if !strings.HasPrefix(key, k.prefix) {
-				continue
-			}
+		if !strings.HasPrefix(key, k.prefix) {
+			continue
+		}
+		if k.transform == nil {
+			out[key] = string(value)
+			continue
 		}
 
-		// value is []bytes, so we need to convert it to
-		// string and accept any for the transformation
-		val := any(string(value))
-
-		// Apply key transformation, if there's a callback.
-		if k.transform != nil {
-			key, transformedValue := k.transform(key, string(value))
-
-			// If the callback blanked the key, omit it.
-			if key == "" {
-				continue
-			}
-
-			out[key] = transformedValue
+		name, val := k.transform(key, string(value))
+		if name != "" {
+			out[name] = val
 		}
-
-		out[key] = val
 	}
-
-	return out, nil
+	return out
 }
