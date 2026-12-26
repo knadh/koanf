@@ -206,6 +206,7 @@ func TestIntfaceKeysToStrings(t *testing.T) {
 
 func TestIntfaceKeysToStringsNestedSlice(t *testing.T) {
 	m := map[string]any{
+		"typed": []map[string]any{nil, {"labels": map[any]any{"team": "blue"}}},
 		"rows": []any{
 			[]any{
 				map[any]any{"name": "a"},
@@ -215,6 +216,7 @@ func TestIntfaceKeysToStringsNestedSlice(t *testing.T) {
 	maps.IntfaceKeysToStrings(m)
 
 	assert.Equal(t, map[string]any{
+		"typed": []map[string]any{nil, {"labels": map[string]any{"team": "blue"}}},
 		"rows": []any{
 			[]any{
 				map[string]any{"name": "a"},

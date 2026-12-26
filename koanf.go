@@ -7,6 +7,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -447,10 +448,49 @@ func (ko *Koanf) Delim() string {
 	return ko.conf.Delim
 }
 
-func (ko *Koanf) merge(c map[string]any, opts *options) error {
-	ko.mu.Lock()
+// copyConfig copies the containers that key conversion and merging can modify.
+// Leave leaf values alone so they retain their original types, including typed nils.
+func copyConfig(m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = copyValue(v)
+	}
+	return out
+}
 
-	maps.IntfaceKeysToStrings(c)
+func copyValue(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		return copyConfig(x)
+	case map[any]any:
+		out := make(map[string]any, len(x))
+		for k, v := range x {
+			out[fmt.Sprint(k)] = copyValue(v)
+		}
+		return out
+	case []any:
+		out := slices.Clone(x)
+		for i, v := range x {
+			out[i] = copyValue(v)
+		}
+		return out
+	case []map[string]any:
+		out := slices.Clone(x)
+		for i, m := range x {
+			out[i] = copyConfig(m)
+		}
+		return out
+	}
+	return v
+}
+
+func (ko *Koanf) merge(c map[string]any, opts *options) error {
+	c = copyConfig(c)
+
+	ko.mu.Lock()
 	if opts.merge != nil {
 		// Deep-copy confMap so the custom merge function can safely call
 		// ko.Get*() methods (which acquire a read lock) without deadlocking.

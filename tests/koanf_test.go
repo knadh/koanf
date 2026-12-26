@@ -760,6 +760,26 @@ func TestRaw_JsonTypes(t *testing.T) {
 	}
 }
 
+func TestMergePreservesSource(t *testing.T) {
+	defaults := confmap.Provider(map[string]any{"server.port": 80}, delim)
+	k := koanf.New(delim)
+	require.NoError(t, k.Load(defaults, nil))
+	require.NoError(t, k.Set("server.port", 8080))
+
+	other := koanf.New(delim)
+	require.NoError(t, other.Load(defaults, nil))
+	assert.Equal(t, 80, other.Int("server.port"))
+
+	rows := []map[string]any{{"labels": []any{map[any]any{1: "one"}}}, nil}
+	src := map[string]any{"rows": rows, "empty": map[string]any(nil)}
+	require.NoError(t, k.Set("app", src))
+	require.NoError(t, k.Set("app.debug", true))
+	assert.Equal(t, []map[string]any{{"labels": []any{map[string]any{"1": "one"}}}, nil}, k.Get("app.rows"))
+	assert.Equal(t, map[string]any(nil), k.Get("app.empty"))
+	assert.Equal(t, []any{map[any]any{1: "one"}}, rows[0]["labels"])
+	assert.NotContains(t, src, "debug")
+}
+
 func TestMergeNilNestedMap(t *testing.T) {
 	for _, strict := range []bool{false, true} {
 		t.Run(fmt.Sprintf("strict=%v", strict), func(t *testing.T) {
