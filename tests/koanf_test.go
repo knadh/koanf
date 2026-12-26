@@ -1060,6 +1060,33 @@ func TestSlicesCopyIsolation(t *testing.T) {
 	}
 }
 
+func TestGetSliceCopy(t *testing.T) {
+	k := koanf.New(delim)
+	for _, v := range [][]any{nil, {}} {
+		require.NoError(t, k.Set("items", v))
+		assert.Equal(t, v, k.Get("items"))
+	}
+
+	require.NoError(t, k.Set("items", []any{1, "two", true, nil}))
+	k.Get("items").([]any)[0] = 42
+	assert.Equal(t, []any{1, "two", true, nil}, k.Get("items"))
+
+	require.NoError(t, k.Set("items", []any{1, []byte("abc")}))
+	k.Get("items").([]any)[1].([]byte)[0] = 'x'
+	assert.Equal(t, []any{1, []byte("abc")}, k.Get("items"))
+}
+
+func BenchmarkGetScalarSlice(b *testing.B) {
+	k := koanf.New(delim)
+	require.NoError(b, k.Set("items", []any{1, 2, 3}))
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		k.Get("items")
+	}
+}
+
 func TestGetTypes(t *testing.T) {
 	assert := assert.New(t)
 	for _, c := range cases {

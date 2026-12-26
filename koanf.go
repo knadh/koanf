@@ -352,17 +352,17 @@ func (ko *Koanf) Get(path string) any {
 	}
 	res := maps.Search(ko.confMap, p)
 
-	// Non-reference types are okay to return directly.
-	// Other types are deep copied with maps.Copy or copystructure,
-	// which keep the numeric types.
+	if !needsDeepCopy(res) {
+		return res
+	}
 
 	switch v := res.(type) {
-	case int, int8, int16, int32, int64, float32, float64, string, bool:
-		return v
 	case map[string]any:
 		return maps.Copy(v)
-	case nil:
-		return nil
+	case []any:
+		if !slices.ContainsFunc(v, needsDeepCopy) {
+			return slices.Clone(v)
+		}
 	}
 
 	// Skip nil pointers before copying.
@@ -375,6 +375,14 @@ func (ko *Koanf) Get(path string) any {
 		return *ptrOut
 	}
 	return out
+}
+
+func needsDeepCopy(v any) bool {
+	switch v.(type) {
+	case nil, bool, string, int, int8, int16, int32, int64, float32, float64:
+		return false
+	}
+	return true
 }
 
 // Slices returns a list of Koanf instances constructed from the value
