@@ -556,6 +556,31 @@ func TestFlags(t *testing.T) {
 	}
 }
 
+func TestBasicFlagTransformedKeys(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Set("db.port", "80"))
+	require.NoError(t, k.Set("db.host", "from-file"))
+
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	fs.String("port", "", "")
+	fs.String("name", "", "")
+	fs.String("fallback", "db.host=localhost", "")
+	fs.String("other", "db.name=default", "")
+	require.NoError(t, fs.Parse([]string{"--port=db.port=8080", "--name=db.name=explicit"}))
+
+	var calls int
+	p := basicflag.ProviderWithValue(fs, delim, func(_, value string) (string, any) {
+		calls++
+		key, val, _ := strings.Cut(value, "=")
+		return key, val
+	}, k)
+	require.NoError(t, k.Load(p, nil))
+	assert.Equal(t, 4, calls)
+	assert.Equal(t, "8080", k.String("db.port"))
+	assert.Equal(t, "from-file", k.String("db.host"))
+	assert.Equal(t, "explicit", k.String("db.name"))
+}
+
 func TestConfMapValues(t *testing.T) {
 	var (
 		assert = assert.New(t)

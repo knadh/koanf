@@ -171,6 +171,7 @@ func TestCliFlagParentFlagsInSubcommand(t *testing.T) {
 		cliApp := cli.Command{
 			Name: "app",
 			Flags: []cli.Flag{
+				&cli.StringFlag{Name: "sub"},
 				&cli.StringFlag{Name: "region", Value: "us"},
 				&cli.StringFlag{Name: "profile", Value: "p0", Local: true},
 				&cli.StringFlag{Name: "config", Value: "root.yaml"},
@@ -207,5 +208,10 @@ func TestCliFlagParentFlagsInSubcommand(t *testing.T) {
 	t.Run("a child's flag does not set the parent's key", func(t *testing.T) {
 		all := run(t, []string{"app", "sub", "--config", "S.yaml"})
 		require.Equal(t, map[string]any{"app.sub.config": "S.yaml"}, all)
+	})
+
+	t.Run("a subcommand takes precedence over a flag with its name", func(t *testing.T) {
+		all := run(t, []string{"app", "--sub", "parent", "sub", "--config", "child"})
+		require.Equal(t, map[string]any{"app.sub.config": "child"}, all)
 	})
 }

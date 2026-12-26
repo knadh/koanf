@@ -214,6 +214,8 @@ func FlagVal(fs *pflag.FlagSet, f *pflag.Flag) any {
 		val, _ = fs.GetBoolSlice(key)
 	case "durationSlice":
 		val, _ = fs.GetDurationSlice(key)
+	case "ipNetSlice":
+		val, _ = fs.GetIPNetSlice(key)
 	case "ipSlice":
 		val, _ = fs.GetIPSlice(key)
 	case "stringArray":

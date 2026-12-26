@@ -1,6 +1,7 @@
 package koanf_test
 
 import (
+	"net"
 	"strings"
 	"testing"
 
@@ -107,4 +108,23 @@ func TestIssue100(t *testing.T) {
 	require.Equal(t, map[string]string{"k": "v"}, maps.String)
 	require.Equal(t, map[string]int{"k": 1}, maps.Int)
 	require.Equal(t, map[string]int64{"k": 2}, maps.Int64)
+}
+
+func TestPosflagIPNetSlice(t *testing.T) {
+	_, v4, err := net.ParseCIDR("10.0.0.0/8")
+	require.NoError(t, err)
+	_, v6, err := net.ParseCIDR("fd00::/8")
+	require.NoError(t, err)
+
+	fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	fs.IPNetSlice("empty", nil, "")
+	fs.IPNetSlice("default", []net.IPNet{*v4}, "")
+	fs.IPNetSlice("set", nil, "")
+	require.NoError(t, fs.Set("set", "10.0.0.0/8,fd00::/8"))
+
+	k := koanf.New(".")
+	require.NoError(t, k.Load(posflag.Provider(fs, ".", k), nil))
+	require.Equal(t, []net.IPNet{}, k.Get("empty"))
+	require.Equal(t, []net.IPNet{*v4}, k.Get("default"))
+	require.Equal(t, []net.IPNet{*v4, *v6}, k.Get("set"))
 }

@@ -82,53 +82,29 @@ func ProviderWithValue(f *flag.FlagSet, delim string, cb func(key string, value 
 
 // Read reads the flag variables and returns a nested conf map.
 func (p *Pflag) Read() (map[string]any, error) {
-	var changed map[string]struct{}
+	// A callback can derive the key from the value or map several flags to one key.
+	changed := make(map[string]bool, p.flagset.NFlag())
+	p.flagset.Visit(func(f *flag.Flag) {
+		changed[f.Name] = true
+	})
 
-	// Prepare a map of flags that have been explicitly set by the user as aa KeyMap instance of Koanf
-	// has been provided.
-	if p.opt != nil && p.opt.KeyMap != nil {
-		changed = map[string]struct{}{}
-
-		p.flagset.Visit(func(f *flag.Flag) {
-			key := f.Name
-			if p.cb != nil {
-				key, _ = p.cb(f.Name, "")
-			}
+	mp := make(map[string]any)
+	explicit := make(map[string]bool, p.flagset.NFlag())
+	p.flagset.VisitAll(func(f *flag.Flag) {
+		key, value := f.Name, f.Value.String()
+		var val any = value
+		if p.cb != nil {
+			key, val = p.cb(key, value)
 			if key == "" {
 				return
 			}
-
-			changed[key] = struct{}{}
-		})
-	}
-
-	mp := make(map[string]any)
-	p.flagset.VisitAll(func(f *flag.Flag) {
-		var (
-			key     = f.Name
-			val any = f.Value.String()
-		)
-		if p.cb != nil {
-			k, v := p.cb(f.Name, f.Value.String())
-			// If the callback blanked the key, it should be omitted
-			if k == "" {
-				return
-			}
-
-			key = k
-			val = v
 		}
 
-		// If the default value of the flag was never changed by the user,
-		// it should not override the value in the conf map (if it exists in the first place).
-		if changed != nil {
-			if _, ok := changed[key]; !ok {
-				if p.opt.KeyMap.Exists(key) {
-					return
-				}
-			}
+		if changed[f.Name] {
+			explicit[key] = true
+		} else if explicit[key] || (p.opt != nil && p.opt.KeyMap != nil && p.opt.KeyMap.Exists(key)) {
+			return
 		}
-
 		mp[key] = val
 	})
 	return maps.Unflatten(mp, p.delim), nil

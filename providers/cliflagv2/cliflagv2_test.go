@@ -84,6 +84,7 @@ func TestCliFlagParentFlagsInSubcommand(t *testing.T) {
 		cliApp := cli.App{
 			Name: "app",
 			Flags: []cli.Flag{
+				&cli.StringFlag{Name: "mid"},
 				&cli.StringFlag{Name: "name"},
 			},
 			Commands: []*cli.Command{
@@ -128,4 +129,40 @@ func TestCliFlagParentFlagsInSubcommand(t *testing.T) {
 		all := run(t, []string{"app", "mid", "leaf", "--name", "child"})
 		require.Equal(t, map[string]any{"app.mid.leaf.name": "child"}, all)
 	})
+
+	t.Run("a subcommand takes precedence over a flag with its name", func(t *testing.T) {
+		all := run(t, []string{"app", "--mid", "parent", "mid", "--region", "child", "leaf"})
+		require.Equal(t, map[string]any{"app.mid.region": "child"}, all)
+	})
+}
+
+func TestCliFlagNativeValues(t *testing.T) {
+	app := cli.App{
+		Name: "app",
+		Flags: []cli.Flag{
+			&cli.UintFlag{Name: "count"},
+			&cli.Uint64Flag{Name: "size"},
+			&cli.UintSliceFlag{Name: "ports"},
+			&cli.Uint64SliceFlag{Name: "ids"},
+			&cli.Int64SliceFlag{Name: "offsets"},
+			&cli.MultiStringFlag{Target: &cli.StringSliceFlag{Name: "tags"}},
+			&cli.MultiIntFlag{Target: &cli.IntSliceFlag{Name: "ints"}},
+			&cli.MultiInt64Flag{Target: &cli.Int64SliceFlag{Name: "longs"}},
+			&cli.MultiFloat64Flag{Target: &cli.Float64SliceFlag{Name: "weights"}},
+		},
+		Action: func(ctx *cli.Context) error {
+			got, err := Provider(ctx, ".").Read()
+			require.NoError(t, err)
+			require.Equal(t, map[string]any{
+				"count": uint(2), "size": uint64(3),
+				"ports": []uint{80}, "ids": []uint64{4}, "offsets": []int64{5},
+				"tags": []string{"a", "b"}, "ints": []int{6}, "longs": []int64{7},
+				"weights": []float64{1.5},
+			}, got["app"])
+			return nil
+		},
+	}
+	require.NoError(t, app.Run([]string{"app", "--count", "2", "--size", "3",
+		"--ports", "80", "--ids", "4", "--offsets", "5", "--tags", "a", "--tags", "b",
+		"--ints", "6", "--longs", "7", "--weights", "1.5"}))
 }

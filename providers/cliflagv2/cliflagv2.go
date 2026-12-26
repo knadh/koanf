@@ -96,26 +96,9 @@ func (p *CliFlag) processFlags(ctx *cli.Context, prefix string, out map[string]a
 			if prefix != "global" {
 				fullPath = prefix + p.delim + name
 			}
-			p.setNestedValue(fullPath, value, out)
+			out[fullPath] = value
 		}
 	}
-}
-
-// setNestedValue sets a value in the nested configuration structure
-func (p *CliFlag) setNestedValue(path string, value any, out map[string]any) {
-	parts := strings.Split(path, p.delim)
-	current := out
-
-	// Navigate/create the nested structure
-	for i := 0; i < len(parts)-1; i++ {
-		if _, exists := current[parts[i]]; !exists {
-			current[parts[i]] = make(map[string]any)
-		}
-		current = current[parts[i]].(map[string]any)
-	}
-
-	// Set the final value
-	current[parts[len(parts)-1]] = value
 }
 
 // getFlagValue extracts the typed value of flag from ctx.
@@ -123,17 +106,27 @@ func getFlagValue(ctx *cli.Context, flag cli.Flag, name string) any {
 	switch flag.(type) {
 	case *cli.StringFlag:
 		return ctx.String(name)
-	case *cli.StringSliceFlag:
+	case *cli.StringSliceFlag, *cli.MultiStringFlag:
 		return ctx.StringSlice(name)
 	case *cli.IntFlag:
 		return ctx.Int(name)
 	case *cli.Int64Flag:
 		return ctx.Int64(name)
-	case *cli.IntSliceFlag:
+	case *cli.IntSliceFlag, *cli.MultiIntFlag:
 		return ctx.IntSlice(name)
+	case *cli.Int64SliceFlag, *cli.MultiInt64Flag:
+		return ctx.Int64Slice(name)
+	case *cli.UintFlag:
+		return ctx.Uint(name)
+	case *cli.Uint64Flag:
+		return ctx.Uint64(name)
+	case *cli.UintSliceFlag:
+		return ctx.UintSlice(name)
+	case *cli.Uint64SliceFlag:
+		return ctx.Uint64Slice(name)
 	case *cli.Float64Flag:
 		return ctx.Float64(name)
-	case *cli.Float64SliceFlag:
+	case *cli.Float64SliceFlag, *cli.MultiFloat64Flag:
 		return ctx.Float64Slice(name)
 	case *cli.BoolFlag:
 		return ctx.Bool(name)
