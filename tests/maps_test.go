@@ -222,6 +222,26 @@ func TestIntfaceKeysToStringsNestedSlice(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestIntfaceKeysToStringsTypedMapSlice(t *testing.T) {
+	m := map[string]any{
+		"rows": []map[string]any{
+			{"labels": map[any]any{"team": "blue"}},
+			nil,
+			{"items": []any{map[any]any{1: "one"}}},
+		},
+	}
+
+	maps.IntfaceKeysToStrings(m)
+
+	assert.Equal(t, []map[string]any{
+		{"labels": map[string]any{"team": "blue"}},
+		nil,
+		{"items": []any{map[string]any{"1": "one"}}},
+	}, m["rows"])
+	_, err := json.Marshal(m)
+	assert.NoError(t, err)
+}
+
 func TestMapMerge(t *testing.T) {
 	m1 := map[string]any{
 		"parent": map[string]any{
