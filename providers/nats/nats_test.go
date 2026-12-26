@@ -9,69 +9,51 @@ import (
 
 	"github.com/knadh/koanf/v2"
 	"github.com/nats-io/nats.go"
-	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNats(t *testing.T) {
-	k := koanf.NewWithConf(koanf.Conf{})
-
 	nc, err := nats.Connect(testNatsURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer nc.Drain()
+	require.NoError(t, err)
+	defer nc.Close()
 
 	js, err := nc.JetStream()
-	if err != nil {
-		t.Fatal(err)
+	require.NoError(t, err)
+	for _, cfg := range []Config{
+		{URL: testNatsURL, Bucket: "prefixed", Prefix: "some.test"},
+		{URL: testNatsURL, Bucket: "all"},
+	} {
+		t.Run(cfg.Bucket, func(t *testing.T) {
+			kv, err := js.CreateKeyValue(&nats.KeyValueConfig{Bucket: cfg.Bucket})
+			require.NoError(t, err)
+			defer js.DeleteKeyValue(cfg.Bucket)
+
+			const key = "some.test.color"
+			_, err = kv.Put(key, []byte("blue"))
+			require.NoError(t, err)
+			provider, err := Provider(cfg)
+			require.NoError(t, err)
+			k := koanf.NewWithConf(koanf.Conf{})
+			require.NoError(t, k.Load(provider, nil))
+			require.Equal(t, []string{key}, k.Keys())
+			require.Equal(t, "blue", k.Get(key))
+
+			reloaded := make(chan error, 1)
+			require.NoError(t, provider.Watch(func(_ any, err error) {
+				if err == nil {
+					err = k.Load(provider, nil)
+				}
+				reloaded <- err
+			}))
+			_, err = kv.Put(key, []byte("yellow"))
+			require.NoError(t, err)
+			select {
+			case err := <-reloaded:
+				require.NoError(t, err)
+				require.Equal(t, "yellow", k.Get(key))
+			case <-time.After(5 * time.Second):
+				t.Fatal("timed out waiting for a reload")
+			}
+		})
 	}
-	kv, err := js.CreateKeyValue(&nats.KeyValueConfig{
-		Bucket: "test",
-	})
-	_, err = kv.Put("some.test.color", []byte("blue"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	provider, err := Provider(Config{
-		URL:    testNatsURL,
-		Bucket: "test",
-		Prefix: "some.test",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	err = k.Load(provider, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	assert.Equal(t, k.Keys(), []string{"some.test.color"})
-	assert.Equal(t, k.Get("some.test.color"), "blue")
-
-	err = provider.Watch(func(event any, err error) {
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		err = k.Load(provider, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	go func() {
-		_, err := kv.Put("some.test.color", []byte("yellow"))
-		if err != nil {
-			t.Error(err)
-			return
-		}
-	}()
-
-	time.Sleep(100 * time.Millisecond)
-
-	assert.Equal(t, k.Get("some.test.color"), "yellow")
 }

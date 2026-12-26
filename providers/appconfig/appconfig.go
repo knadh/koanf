@@ -5,6 +5,7 @@ package appconfig
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -60,9 +61,9 @@ type Config struct {
 
 // AppConfig implements an AWS AppConfig provider.
 type AppConfig struct {
-	client *appconfig.Client
-	config Config
-	input  appconfig.GetConfigurationInput
+	client  *appconfig.Client
+	config  Config
+	version atomic.Pointer[string]
 }
 
 // Provider returns an AWS AppConfig provider.
@@ -98,27 +99,28 @@ func ProviderWithClient(cfg Config, client *appconfig.Client) *AppConfig {
 	return &AppConfig{client: client, config: cfg}
 }
 
+func (ac *AppConfig) getConfiguration(version *string) (*appconfig.GetConfigurationOutput, error) {
+	if version == nil && ac.config.ClientConfigurationVersion != "" {
+		version = &ac.config.ClientConfigurationVersion
+	}
+	return ac.client.GetConfiguration(context.Background(), &appconfig.GetConfigurationInput{
+		Application:                &ac.config.Application,
+		ClientId:                   &ac.config.ClientID,
+		Configuration:              &ac.config.Configuration,
+		Environment:                &ac.config.Environment,
+		ClientConfigurationVersion: version,
+	})
+}
+
 // ReadBytes returns the raw bytes for parsing.
 func (ac *AppConfig) ReadBytes() ([]byte, error) {
-	ac.input = appconfig.GetConfigurationInput{
-		Application:   &ac.config.Application,
-		ClientId:      &ac.config.ClientID,
-		Configuration: &ac.config.Configuration,
-		Environment:   &ac.config.Environment,
-	}
-	if ac.config.ClientConfigurationVersion != "" {
-		ac.input.ClientConfigurationVersion = &ac.config.ClientConfigurationVersion
-	}
-
-	conf, err := ac.client.GetConfiguration(context.TODO(), &ac.input)
+	conf, err := ac.getConfiguration(nil)
 	if err != nil {
+		// Let Watch report the update again if the reload failed.
+		ac.version.Store(nil)
 		return nil, err
 	}
-
-	// Set the response configuration version as the current configuration version.
-	// Useful for Watch().
-	ac.input.ClientConfigurationVersion = conf.ConfigurationVersion
-
+	ac.version.Store(conf.ConfigurationVersion)
 	return conf.Content, nil
 }
 
@@ -129,32 +131,24 @@ func (ac *AppConfig) Read() (map[string]any, error) {
 
 // Watch polls AWS AppConfig for configuration updates.
 func (ac *AppConfig) Watch(cb func(event any, err error)) error {
-	if ac.config.WatchInterval == 0 {
-		// Set default watch interval to 60 seconds.
-		ac.config.WatchInterval = 60 * time.Second
+	interval := ac.config.WatchInterval
+	if interval <= 0 {
+		interval = time.Minute
 	}
 
 	go func() {
-	loop:
 		for {
-			conf, err := ac.client.GetConfiguration(context.TODO(), &ac.input)
+			conf, err := ac.getConfiguration(ac.version.Load())
 			if err != nil {
 				cb(nil, err)
-				break loop
+				return
 			}
-
-			// Check if the configuration has been updated.
-			if len(conf.Content) == 0 {
-				// Configuration is not updated and we have the latest version.
-				// Sleep for WatchInterval and retry watcher.
-				time.Sleep(ac.config.WatchInterval)
-				continue
+			if len(conf.Content) > 0 {
+				ac.version.Store(conf.ConfigurationVersion)
+				cb(nil, nil)
 			}
-
-			// Trigger event.
-			cb(nil, nil)
+			time.Sleep(interval)
 		}
 	}()
-
 	return nil
 }

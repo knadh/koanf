@@ -313,6 +313,17 @@ func Test_K8SMount_Watch_Success(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func Test_K8SMount_Watch_Retry(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "mount")
+	p := k8smount.Provider(dir, testDelim, k8smount.Opt{})
+	defer p.Unwatch()
+
+	cb := func(any, error) {}
+	require.Error(t, p.Watch(cb))
+	require.NoError(t, os.Mkdir(dir, 0700))
+	require.NoError(t, p.Watch(cb))
+}
+
 func Test_K8SMount_Watch_AlreadyWatching(t *testing.T) {
 	// arrange
 	dir := t.TempDir()

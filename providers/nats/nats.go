@@ -2,9 +2,7 @@ package nats
 
 import (
 	"errors"
-	"fmt"
 	"strings"
-	"time"
 
 	"github.com/knadh/koanf/maps"
 	"github.com/nats-io/nats.go"
@@ -89,20 +87,21 @@ func (n *Nats) Read() (map[string]any, error) {
 }
 
 func (n *Nats) Watch(cb func(event any, err error)) error {
-	w, err := n.kv.Watch(fmt.Sprintf("%s.*", n.cfg.Prefix))
+	keys := nats.AllKeys
+	if n.cfg.Prefix != "" {
+		keys = n.cfg.Prefix + ".*"
+	}
+	w, err := n.kv.Watch(keys, nats.UpdatesOnly())
 	if err != nil {
 		return err
 	}
 
-	start := time.Now()
-	go func(watcher nats.KeyWatcher) {
-		for update := range watcher.Updates() {
-			// ignore nil events and only callback when the event is new (nats always sends one "old" event)
-			if update != nil && update.Created().After(start) {
+	go func() {
+		for update := range w.Updates() {
+			if update != nil {
 				cb(update, nil)
 			}
 		}
-	}(w)
-
+	}()
 	return nil
 }

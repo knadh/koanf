@@ -151,9 +151,7 @@ func (c *Consul) Watch(cb func(event any, err error)) error {
 		cb(val, nil)
 	}
 
-	go func() {
-		plan.Run(c.cfg.Cfg.Address)
-	}()
+	go plan.RunWithClientAndHclog(c.client, nil)
 
 	return nil
 }
