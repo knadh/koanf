@@ -374,29 +374,38 @@ func (ko *Koanf) MustDuration(path string) time.Duration {
 	return val
 }
 
-// Time attempts to parse the value of a given key path and return time.Time
-// representation. If the value is numeric, it is treated as a UNIX timestamp
-// and if it's string, a parse is attempted with the given layout.
+// Time returns native time.Time values unchanged. It tries the given layout
+// first for all strings, including numeric strings. Numbers and numeric strings
+// that don't match the layout are treated as Unix timestamps in seconds.
 func (ko *Koanf) Time(path, layout string) time.Time {
-	// Unix timestamp?
-	if v, err := toInt64(ko.Get(path)); err == nil {
-		return time.Unix(v, 0)
+	v := ko.Get(path)
+	if t, ok := v.(time.Time); ok {
+		return t
 	}
 
-	// String representation.
-	s := ko.String(path)
+	s, isString := v.(string)
 	if s != "" {
-		t, _ := time.Parse(layout, s)
-		return t
+		if t, err := time.Parse(layout, s); err == nil {
+			return t
+		}
+	}
+
+	if i, err := toInt64(v); err == nil {
+		return time.Unix(i, 0)
+	}
+
+	// Fall back to the string representation of other types.
+	if !isString && v != nil {
+		if s := fmt.Sprint(v); s != "" {
+			t, _ := time.Parse(layout, s)
+			return t
+		}
 	}
 
 	return time.Time{}
 }
 
-// MustTime attempts to parse the value of a given key path and return time.Time
-// representation. If the value is numeric, it is treated as a UNIX timestamp
-// and if it's string, a parse is attempted with the given layout. It panics if
-// the parsed time is zero.
+// MustTime is like Time but panics if the result is the zero time.
 func (ko *Koanf) MustTime(path, layout string) time.Time {
 	val := ko.Time(path, layout)
 	if val.IsZero() {
