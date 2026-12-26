@@ -250,3 +250,41 @@ func TestParameterStore(t *testing.T) {
 		})
 	}
 }
+
+func TestParameterStoreInvalidParameters(t *testing.T) {
+	c, err := config.LoadDefaultConfig(
+		context.TODO(),
+		config.WithRegion("us-east-1"),
+		config.WithAPIOptions([]func(*middleware.Stack) error{
+			func(stack *middleware.Stack) error {
+				return stack.Finalize.Add(
+					middleware.FinalizeMiddlewareFunc(
+						"MockFinalize",
+						func(ctx context.Context, input middleware.FinalizeInput, handler middleware.FinalizeHandler) (middleware.FinalizeOutput, middleware.Metadata, error) {
+							return middleware.FinalizeOutput{
+								Result: &ssm.GetParametersOutput{
+									Parameters: []types.Parameter{
+										{Name: aws.String("EC2DevServerType"), Value: aws.String("t2.micro")},
+									},
+									InvalidParameters: []string{"EC2DevServerTypo", "Other"},
+								},
+							}, middleware.Metadata{}, nil
+						},
+					),
+					middleware.Before,
+				)
+			},
+		}),
+	)
+	assert.NoError(t, err)
+
+	p := ProviderWithClient(Config[ssm.GetParametersInput]{
+		Input: ssm.GetParametersInput{Names: []string{"EC2DevServerTypo", "EC2DevServerType", "Other"}},
+	}, ssm.NewFromConfig(c))
+	got, err := p.Read()
+	assert.Nil(t, got)
+	if assert.Error(t, err) {
+		assert.Contains(t, err.Error(), "EC2DevServerTypo")
+		assert.Contains(t, err.Error(), "Other")
+	}
+}

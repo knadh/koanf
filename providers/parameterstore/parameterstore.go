@@ -4,6 +4,8 @@ package parameterstore
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
@@ -96,6 +98,11 @@ func (ps *ParameterStore[T]) Read() (map[string]any, error) {
 		output, err := ps.client.GetParameters(context.TODO(), &input, ps.config.OptFns...)
 		if err != nil {
 			return nil, err
+		}
+		// GetParameters reports unknown names in InvalidParameters with a
+		// successful response, so surface them as an error.
+		if len(output.InvalidParameters) > 0 {
+			return nil, fmt.Errorf("parameters not found: %s", strings.Join(output.InvalidParameters, ", "))
 		}
 		for _, p := range output.Parameters {
 			// If there's a transformation callback, run it.
