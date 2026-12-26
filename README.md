@@ -132,7 +132,7 @@ func main() {
 
 	// Watch the file and get a callback on change. The callback can do whatever,
 	// like re-load the configuration.
-	// File provider always returns a nil `event`.
+	// On success, the file provider passes the filesystem event to the callback.
 	f.Watch(func(event any, err error) {
 		if err != nil {
 			log.Printf("watch error: %v", err)

@@ -25,7 +25,9 @@ func (o *options) apply(opts []Option) {
 // WithMergeFunc is an option to modify the merge behavior of Koanf.Load.
 // If unset, the default merge function is used.
 //
-// The merge function is expected to merge map src into dest (left to right).
+// After parsing, Load passes the incoming configuration as src and a copy
+// of the current configuration as dest. Update the entries in dest directly.
+// Assigning a new map to dest only changes the local variable.
 func WithMergeFunc(merge func(src, dest map[string]any) error) Option {
 	return func(o *options) {
 		o.merge = merge

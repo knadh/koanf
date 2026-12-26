@@ -38,6 +38,7 @@ func TestWatchFile(t *testing.T) {
 	changedC := make(chan error, 1)
 	require.NoError(t, f.Watch(func(event any, err error) {
 		if err == nil {
+			assert.NotNil(event)
 			// Reload the config.
 			err = k.Load(f, json.Parser())
 		}
@@ -164,8 +165,6 @@ func TestWatchFileSymlink(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(1) // our assurance that cb is called max once
 	f.Watch(func(event any, err error) {
-		// The File watcher always returns a nil `event`, which can
-		// be ignored.
 		if err != nil {
 			// TODO: make use of Error Wrapping-Scheme and assert.ErrorIs() checks as of go v1.13
 			assert.Condition(func() bool {
@@ -246,8 +245,6 @@ func TestWatchFileDirectorySymlink(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Add(1) // our assurance that cb is called max once
 	f.Watch(func(event any, err error) {
-		// The File watcher always returns a nil `event`, which can
-		// be ignored.
 		if err != nil {
 			// TODO: make use of Error Wrapping-Scheme and assert.ErrorIs() checks as of go v1.13
 			assert.Condition(func() bool {

@@ -1367,10 +1367,16 @@ func TestMapKeysNativeMap(t *testing.T) {
 
 	k := koanf.New(delim)
 	assert.NoError(k.Load(confmap.Provider(map[string]any{
-		"ints": map[string]int64{"a": 1, "b": 2},
+		"ints":    map[string]int64{"a": 1, "b": 2},
+		"scalar":  42,
+		"slice":   []string{"a"},
+		"intKeys": map[int]string{1: "a"},
 	}, "."), nil))
 
-	assert.Equal([]string{"a", "b"}, k.MapKeys("ints"), "map keys mismatch for a natively-typed map")
+	assert.Equal([]string{"a", "b"}, k.MapKeys("ints"))
+	assert.Equal([]string{}, k.MapKeys("scalar"))
+	assert.Equal([]string{}, k.MapKeys("slice"))
+	assert.Equal([]string{}, k.MapKeys("intKeys"))
 }
 
 // TestConcurrentLoadRaceCondition reproduces Issue #335
