@@ -227,6 +227,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"github.com/knadh/koanf/v2"
 	"github.com/knadh/koanf/parsers/json"
@@ -575,11 +576,9 @@ If this behavior is not desired, you can merge 'strictly'. In the same scenario,
 package main
 
 import (
-	"errors"
 	"log"
 
 	"github.com/knadh/koanf/v2"
-	"github.com/knadh/koanf/maps"
 	"github.com/knadh/koanf/parsers/json"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/file"
@@ -626,11 +625,9 @@ while static values are overwritten (slices, strings, etc). This behaviour can b
 package main
 
 import (
-	"errors"
 	"log"
 
 	"github.com/knadh/koanf/v2"
-	"github.com/knadh/koanf/maps"
 	"github.com/knadh/koanf/parsers/json"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/file"
