@@ -3,6 +3,7 @@ package koanf
 import (
 	"bytes"
 	"encoding"
+	"errors"
 	"fmt"
 	"math"
 	"reflect"
@@ -560,6 +561,10 @@ func toInt64(v any) (int64, error) {
 	// causes unnecessary precision loss when the value is actually an int.
 	if i, err := strconv.ParseInt(s, 10, 64); err == nil {
 		return i, nil
+	} else if errors.Is(err, strconv.ErrRange) && !strings.ContainsAny(s, ".eE") {
+		// Float rounding can bring an overflowing integer back into range.
+		// A large mantissa may still be valid with a negative exponent.
+		return 0, err
 	}
 
 	f, err := strconv.ParseFloat(s, 64)

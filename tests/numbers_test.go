@@ -1,6 +1,7 @@
 package koanf_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"strconv"
@@ -152,6 +153,8 @@ func TestConvertInt64(t *testing.T) {
 		"float":     1.9,
 		"minfloat":  float64(math.MinInt64),
 		"strfloat":  "3.7",
+		"sci":       "100000000000000000000e-20",
+		"decimal":   json.Number("-100000000000000000000.0E-20"),
 
 		// Overflows.
 		"bigfloat":  float64(math.MaxInt64),
@@ -171,10 +174,28 @@ func TestConvertInt64(t *testing.T) {
 	assert.Equal(int64(1), k.Int64("float"))
 	assert.Equal(int64(math.MinInt64), k.Int64("minfloat"))
 	assert.Equal(int64(3), k.Int64("strfloat"))
+	assert.Equal(int64(1), k.Int64("sci"))
+	assert.Equal(int64(-1), k.Int64("decimal"))
 
 	// Out of range must return 0 and not a wrapped value.
 	for _, key := range []string{"bigfloat", "hugefloat", "neghuge", "inf", "neginf", "nan", "biguint64"} {
 		assert.Equal(int64(0), k.Int64(key), "Int64(%q) must be 0", key)
+	}
+}
+
+func TestInt64StringOverflow(t *testing.T) {
+	for _, s := range []string{"-9223372036854775809", "9223372036854775808"} {
+		for _, v := range []any{s, json.Number(s)} {
+			k := koanf.New(delim)
+			require.NoError(t, k.Set("value", v))
+			require.NoError(t, k.Set("slice", []any{1, v}))
+			require.NoError(t, k.Set("map", map[string]any{"n": v}))
+
+			assert.Zero(t, k.Int64("value"))
+			assert.Panics(t, func() { k.MustInt64("value") })
+			assert.Empty(t, k.Int64s("slice"))
+			assert.Empty(t, k.Int64Map("map"))
+		}
 	}
 }
 
