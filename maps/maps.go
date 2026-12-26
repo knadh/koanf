@@ -96,9 +96,8 @@ func Unflatten(m map[string]any, delim string) map[string]any {
 		// Iterate through key parts, for eg:, parent.child.key
 		// will be ["parent", "child", "key"]
 		for _, k := range keys[:len(keys)-1] {
-			// Create the key if it doesn't exist.
-			sub, ok := next[k].(map[string]any)
-			if !ok {
+			sub, _ := next[k].(map[string]any)
+			if sub == nil {
 				sub = make(map[string]any)
 				next[k] = sub
 			}
@@ -129,16 +128,15 @@ func Merge(a, b map[string]any) {
 		}
 
 		// If the incoming val is not a map, do a direct merge.
-		if _, ok := val.(map[string]any); !ok {
+		src, ok := val.(map[string]any)
+		if !ok {
 			b[key] = val
 			continue
 		}
 
-		// The source key and target keys are both maps. Merge them.
-		switch v := bVal.(type) {
-		case map[string]any:
-			Merge(val.(map[string]any), v)
-		default:
+		if dst, ok := bVal.(map[string]any); dst != nil {
+			Merge(src, dst)
+		} else if !ok || len(src) > 0 {
 			b[key] = val
 		}
 	}
@@ -172,7 +170,8 @@ func mergeStrict(a, b map[string]any, fullKey string) error {
 		}
 
 		// If the incoming val is not a map, do a direct merge between the same types.
-		if _, ok := val.(map[string]any); !ok {
+		src, ok := val.(map[string]any)
+		if !ok {
 			if reflect.TypeOf(b[key]) == reflect.TypeOf(val) {
 				b[key] = val
 			} else {
@@ -184,7 +183,14 @@ func mergeStrict(a, b map[string]any, fullKey string) error {
 		// The source key and target keys are both maps. Merge them.
 		switch v := bVal.(type) {
 		case map[string]any:
-			if err := mergeStrict(val.(map[string]any), v, newFullKey); err != nil {
+			if len(src) == 0 {
+				continue
+			}
+			if v == nil {
+				b[key] = val
+				continue
+			}
+			if err := mergeStrict(src, v, newFullKey); err != nil {
 				return err
 			}
 		default:

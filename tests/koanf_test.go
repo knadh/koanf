@@ -735,6 +735,19 @@ func TestRaw_JsonTypes(t *testing.T) {
 	}
 }
 
+func TestMergeNilNestedMap(t *testing.T) {
+	for _, strict := range []bool{false, true} {
+		t.Run(fmt.Sprintf("strict=%v", strict), func(t *testing.T) {
+			k := koanf.NewWithConf(koanf.Conf{Delim: delim, StrictMerge: strict})
+			require.NoError(t, k.Set("parent", map[string]any(nil)))
+			require.NoError(t, k.Set("other", "preserved"))
+			require.NoError(t, k.Set("parent.child", "value"))
+			require.Equal(t, "value", k.Get("parent.child"))
+			require.Equal(t, "preserved", k.Get("other"))
+		})
+	}
+}
+
 func TestMergeStrictError(t *testing.T) {
 	assert := assert.New(t)
 
@@ -1073,6 +1086,53 @@ func TestTimeUnixEpoch(t *testing.T) {
 	}
 }
 
+func TestTimeNativeValue(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Load(rawbytes.Provider([]byte("date = 2024-05-06T07:08:09.5+03:00")), toml.Parser()))
+
+	want := time.Date(2024, 5, 6, 7, 8, 9, 5e8, time.FixedZone("", 3*60*60))
+	assert.True(t, want.Equal(k.Time("date", time.RFC3339)))
+	assert.True(t, want.Equal(k.Time("date", time.DateOnly)))
+	assert.True(t, want.Equal(k.MustTime("date", time.DateOnly)))
+
+	set := time.Date(2020, 1, 2, 3, 4, 5, 6, time.FixedZone("X", -7*60*60))
+	require.NoError(t, k.Set("set", set))
+	assert.Equal(t, set, k.Time("set", time.RFC3339))
+
+	require.NoError(t, k.Set("zero", time.Time{}))
+	assert.True(t, k.Time("zero", time.RFC3339).IsZero())
+	assert.Panics(t, func() { k.MustTime("zero", time.RFC3339) })
+}
+
+func TestTimeEmptyStringer(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Set("date", &strings.Builder{}))
+	assert.True(t, k.Time("date", "").IsZero())
+	assert.Panics(t, func() { k.MustTime("date", "") })
+}
+
+func TestTimeStringLayout(t *testing.T) {
+	k := koanf.New(delim)
+	for _, c := range []struct {
+		layout, value string
+		want          time.Time
+	}{
+		{"20060102", "20240115", time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC)},
+		{"200601", "202401", time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)},
+		{"2006", "2024", time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)},
+		{"150405", "093015", time.Date(0, 1, 1, 9, 30, 15, 0, time.UTC)},
+		{"20060102", "1700000000", time.Unix(1700000000, 0)},
+		{time.DateOnly, "2024-05-06", time.Date(2024, 5, 6, 0, 0, 0, 0, time.UTC)},
+	} {
+		require.NoError(t, k.Set("date", c.value))
+		assert.Equal(t, c.want, k.Time("date", c.layout), c.value)
+		assert.Equal(t, c.want, k.MustTime("date", c.layout), c.value)
+	}
+
+	require.NoError(t, k.Set("date", "not a date"))
+	assert.True(t, k.Time("date", time.DateOnly).IsZero())
+}
+
 func TestMustGetTypes(t *testing.T) {
 	assert := assert.New(t)
 	for _, c := range cases {
@@ -1204,6 +1264,30 @@ func TestBoolsNativeSlice(t *testing.T) {
 	}, "."), nil))
 
 	assert.Equal([]bool{true, false, true}, k.Bools("bools"))
+}
+
+func TestBoolsStringSlice(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Set("bools", []string{"true", "false", "1"}))
+	assert.Equal(t, []bool{true, false, true}, k.Bools("bools"))
+	require.NoError(t, k.Set("bools", []string{"true", "abc"}))
+	assert.Empty(t, k.Bools("bools"))
+}
+
+func TestBoolsInvalidElement(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Load(confmap.Provider(map[string]any{
+		"bools":   []any{"true", "notabool"},
+		"boolmap": map[string]any{"ok": "true", "bad": "notabool"},
+	}, delim), nil))
+
+	assert.Empty(t, k.Bools("bools"))
+	assert.Empty(t, k.BoolMap("boolmap"))
+
+	// The same values loaded from JSON go through the same path.
+	k2 := koanf.New(delim)
+	require.NoError(t, k2.Load(rawbytes.Provider([]byte(`{"bools": ["true", "notabool"]}`)), json.Parser()))
+	assert.Empty(t, k2.Bools("bools"))
 }
 
 func TestBoolMapNativeMap(t *testing.T) {

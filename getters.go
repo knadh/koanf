@@ -38,6 +38,16 @@ func (ko *Koanf) Int64s(path string) []int64 {
 	switch v := o.(type) {
 	case []int64:
 		return v
+	case []string:
+		out = make([]int64, len(v))
+		for i, s := range v {
+			n, err := toInt64(s)
+			if err != nil {
+				return []int64{}
+			}
+			out[i] = n
+		}
+		return out
 	case []int:
 		out = make([]int64, 0, len(v))
 		for _, vi := range v {
@@ -170,6 +180,16 @@ func (ko *Koanf) Ints(path string) []int {
 	switch v := o.(type) {
 	case []int:
 		return v
+	case []string:
+		out = make([]int, len(v))
+		for i, s := range v {
+			n, err := toInt64(s)
+			if err != nil || int64(int(n)) != n {
+				return []int{}
+			}
+			out[i] = int(n)
+		}
+		return out
 	case []int64:
 		out = make([]int, 0, len(v))
 		for _, vi := range v {
@@ -270,6 +290,28 @@ func (ko *Koanf) Float64s(path string) []float64 {
 	switch v := o.(type) {
 	case []float64:
 		return v
+	case []int:
+		out = make([]float64, len(v))
+		for i, n := range v {
+			out[i] = float64(n)
+		}
+		return out
+	case []int64:
+		out = make([]float64, len(v))
+		for i, n := range v {
+			out[i] = float64(n)
+		}
+		return out
+	case []string:
+		out = make([]float64, len(v))
+		for i, s := range v {
+			n, err := toFloat64(s)
+			if err != nil {
+				return []float64{}
+			}
+			out[i] = n
+		}
+		return out
 	case []any:
 		out = make([]float64, 0, len(v))
 		for _, vi := range v {
@@ -314,6 +356,16 @@ func (ko *Koanf) Float64Map(path string) map[string]float64 {
 	case map[string]float64:
 		for k, v := range mp {
 			out[k] = v
+		}
+		return out
+	case map[string]int:
+		for k, v := range mp {
+			out[k] = float64(v)
+		}
+		return out
+	case map[string]int64:
+		for k, v := range mp {
+			out[k] = float64(v)
 		}
 		return out
 	}
@@ -374,29 +426,38 @@ func (ko *Koanf) MustDuration(path string) time.Duration {
 	return val
 }
 
-// Time attempts to parse the value of a given key path and return time.Time
-// representation. If the value is numeric, it is treated as a UNIX timestamp
-// and if it's string, a parse is attempted with the given layout.
+// Time returns native time.Time values unchanged. It tries the given layout
+// first for all strings, including numeric strings. Numbers and numeric strings
+// that don't match the layout are treated as Unix timestamps in seconds.
 func (ko *Koanf) Time(path, layout string) time.Time {
-	// Unix timestamp?
-	if v, err := toInt64(ko.Get(path)); err == nil {
-		return time.Unix(v, 0)
+	v := ko.Get(path)
+	if t, ok := v.(time.Time); ok {
+		return t
 	}
 
-	// String representation.
-	s := ko.String(path)
+	s, isString := v.(string)
 	if s != "" {
-		t, _ := time.Parse(layout, s)
-		return t
+		if t, err := time.Parse(layout, s); err == nil {
+			return t
+		}
+	}
+
+	if i, err := toInt64(v); err == nil {
+		return time.Unix(i, 0)
+	}
+
+	// Fall back to the string representation of other types.
+	if !isString && v != nil {
+		if s := fmt.Sprint(v); s != "" {
+			t, _ := time.Parse(layout, s)
+			return t
+		}
 	}
 
 	return time.Time{}
 }
 
-// MustTime attempts to parse the value of a given key path and return time.Time
-// representation. If the value is numeric, it is treated as a UNIX timestamp
-// and if it's string, a parse is attempted with the given layout. It panics if
-// the parsed time is zero.
+// MustTime is like Time but panics if the result is the zero time.
 func (ko *Koanf) MustTime(path, layout string) time.Time {
 	val := ko.Time(path, layout)
 	if val.IsZero() {
@@ -624,6 +685,16 @@ func (ko *Koanf) Bools(path string) []bool {
 				return nil
 			}
 			out = append(out, b)
+		}
+		return out
+	case []string:
+		out = make([]bool, len(v))
+		for i, s := range v {
+			b, err := toBool(s)
+			if err != nil {
+				return nil
+			}
+			out[i] = b
 		}
 		return out
 	case []bool:

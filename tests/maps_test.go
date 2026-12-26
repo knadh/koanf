@@ -155,6 +155,11 @@ func TestUnflattenNestedOrder(t *testing.T) {
 			map[string]any{"parent": map[string]any{"child": map[string]any{"key": 3}}},
 		},
 		{
+			"colliding key has a typed nil map",
+			map[string]any{"parent": map[string]any(nil), "parent.child": 2},
+			map[string]any{"parent": map[string]any{"child": 2}},
+		},
+		{
 			"colliding key already has a map",
 			map[string]any{"parent": map[string]any{"other": 1}, "parent.child": 2},
 			map[string]any{"parent": map[string]any{"other": 1, "child": 2}},
@@ -240,6 +245,28 @@ func TestIntfaceKeysToStringsTypedMapSlice(t *testing.T) {
 	}, m["rows"])
 	_, err := json.Marshal(m)
 	assert.NoError(t, err)
+}
+
+func TestMapMergeNilNestedMap(t *testing.T) {
+	src := map[string]any{"parent": map[string]any{"child": 1}}
+	dst := map[string]any{"parent": map[string]any(nil)}
+	maps.Merge(src, dst)
+	assert.Equal(t, src, dst)
+
+	dst = map[string]any{"parent": map[string]any(nil)}
+	assert.NoError(t, maps.MergeStrict(src, dst))
+	assert.Equal(t, src, dst)
+}
+
+func TestMapMergeEmptyIntoNil(t *testing.T) {
+	src := map[string]any{"parent": map[string]any{}}
+	dst := map[string]any{"parent": map[string]any(nil)}
+	maps.Merge(src, dst)
+	assert.Equal(t, map[string]any(nil), dst["parent"])
+
+	dst = map[string]any{"parent": map[string]any(nil)}
+	assert.NoError(t, maps.MergeStrict(src, dst))
+	assert.Equal(t, map[string]any(nil), dst["parent"])
 }
 
 func TestMapMerge(t *testing.T) {
