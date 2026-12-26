@@ -7,6 +7,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -350,24 +351,17 @@ func (ko *Koanf) Get(path string) any {
 	}
 	res := maps.Search(ko.confMap, p)
 
-	// Non-reference types are okay to return directly.
-	// Other types are deep copied with maps.Copy or copystructure,
-	// which keep the numeric types.
+	if !needsDeepCopy(res) {
+		return res
+	}
 
 	switch v := res.(type) {
-	case int, int8, int16, int32, int64, float32, float64, string, bool:
-		return v
 	case map[string]any:
 		return maps.Copy(v)
 	case []any:
-		// A slice of non-reference values only needs a shallow copy.
-		if isScalarSlice(v) {
-			out := make([]any, len(v))
-			copy(out, v)
-			return out
+		if !slices.ContainsFunc(v, needsDeepCopy) {
+			return slices.Clone(v)
 		}
-	case nil:
-		return nil
 	}
 
 	// Skip nil pointers before copying.
@@ -382,16 +376,12 @@ func (ko *Koanf) Get(path string) any {
 	return out
 }
 
-// isScalarSlice reports whether v holds only values that Get returns without a copy.
-func isScalarSlice(v []any) bool {
-	for _, e := range v {
-		switch e.(type) {
-		case int, int8, int16, int32, int64, float32, float64, string, bool, nil:
-		default:
-			return false
-		}
+func needsDeepCopy(v any) bool {
+	switch v.(type) {
+	case nil, bool, string, int, int8, int16, int32, int64, float32, float64:
+		return false
 	}
-	return v != nil
+	return true
 }
 
 // Slices returns a list of Koanf instances constructed from the value
