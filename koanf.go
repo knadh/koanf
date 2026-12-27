@@ -2,6 +2,7 @@ package koanf
 
 import (
 	"bytes"
+	"context"
 	"encoding"
 	"errors"
 	"fmt"
@@ -101,6 +102,13 @@ func NewWithConf(conf Conf) *Koanf {
 // can be provided to parse. Additionally, options can be passed which modify the
 // load behavior, such as passing a custom merge function.
 func (ko *Koanf) Load(p Provider, pa Parser, opts ...Option) error {
+	return ko.LoadWithContext(context.Background(), p, pa, opts...)
+}
+
+// LoadWithContext loads configuration using ctx when the provider supports
+// ProviderWithContext. Providers that do not implement the optional interface
+// are read through Provider.Read or Provider.ReadBytes as usual.
+func (ko *Koanf) LoadWithContext(ctx context.Context, p Provider, pa Parser, opts ...Option) error {
 	var (
 		mp  map[string]any
 		err error
@@ -113,13 +121,22 @@ func (ko *Koanf) Load(p Provider, pa Parser, opts ...Option) error {
 	// No Parser is given. Call the Provider's Read() method to get
 	// the config map.
 	if pa == nil {
-		mp, err = p.Read()
+		if pc, ok := p.(ProviderWithContext); ok {
+			mp, err = pc.ReadWithContext(ctx)
+		} else {
+			mp, err = p.Read()
+		}
 		if err != nil {
 			return err
 		}
 	} else {
 		// There's a Parser. Get raw bytes from the Provider to parse.
-		b, err := p.ReadBytes()
+		var b []byte
+		if pc, ok := p.(ProviderWithContext); ok {
+			b, err = pc.ReadBytesWithContext(ctx)
+		} else {
+			b, err = p.ReadBytes()
+		}
 		if err != nil {
 			return err
 		}
