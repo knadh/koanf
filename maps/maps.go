@@ -291,6 +291,15 @@ func intfaceKeysToStrings(v any) any {
 		for _, row := range cur {
 			intfaceKeysToStrings(row)
 		}
+	case []map[any]any:
+		out := make([]map[string]any, len(cur))
+		for i, row := range cur {
+			if row == nil {
+				continue
+			}
+			out[i] = intfaceKeysToStrings(row).(map[string]any)
+		}
+		return out
 	}
 	return v
 }
