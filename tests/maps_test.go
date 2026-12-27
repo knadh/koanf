@@ -456,6 +456,20 @@ func TestMapDelete(t *testing.T) {
 	}, testMap2)
 }
 
+func TestEmptyPath(t *testing.T) {
+	m := map[string]any{"": 1}
+	for _, path := range [][]string{nil, {}} {
+		assert.Nil(t, maps.Search(m, path))
+		maps.Delete(m, path)
+		assert.Equal(t, map[string]any{"": 1}, m)
+	}
+
+	// A single empty key is still a valid path.
+	assert.Equal(t, 1, maps.Search(m, []string{""}))
+	maps.Delete(m, []string{""})
+	assert.Empty(t, m)
+}
+
 func TestSearch(t *testing.T) {
 	assert.Equal(t, 123, maps.Search(testMap, []string{"parent", "child", "key"}))
 	assert.Equal(t, map[string]any{
