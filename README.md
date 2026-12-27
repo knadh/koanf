@@ -616,6 +616,8 @@ For example: merging JSON and YAML will most likely fail because JSON treats int
 
 A Provider returns a nested `map[string]any` config that can be loaded directly into koanf with `koanf.Load()` or it can return raw bytes that can be parsed with a Parser (again, loaded using `koanf.Load()`. Writing Providers and Parsers are easy. See the bundled implementations in the [providers](https://github.com/knadh/koanf/tree/master/providers) and [parsers](https://github.com/knadh/koanf/tree/master/parsers) directories.
 
+Providers that perform cancelable work can optionally implement `ProviderWithContext` and be loaded with `LoadWithContext()`. Providers without that interface continue to use their existing `Read()` or `ReadBytes()` methods.
+
 ### Custom merge strategies
 
 By default, when merging two config sources using `Load()`, koanf recursively merges keys of nested maps (`map[string]any`),
