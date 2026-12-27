@@ -200,7 +200,7 @@ func (k *K8SMount) Watch(fn func(any, error)) error {
 		return err
 	}
 	if err := watcher.Add(k.mount); err != nil {
-		watcher.Close()
+		_ = watcher.Close()
 		k.watching.Store(false)
 		return err
 	}
