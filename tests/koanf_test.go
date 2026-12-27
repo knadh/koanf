@@ -25,6 +25,7 @@ import (
 	"github.com/knadh/koanf/providers/file"
 	"github.com/knadh/koanf/providers/posflag"
 	"github.com/knadh/koanf/providers/rawbytes"
+	"github.com/knadh/koanf/providers/structs"
 	"github.com/knadh/koanf/v2"
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
@@ -1174,6 +1175,23 @@ func TestTimeNativeValue(t *testing.T) {
 	require.NoError(t, k.Set("zero", time.Time{}))
 	assert.True(t, k.Time("zero", time.RFC3339).IsZero())
 	assert.Panics(t, func() { k.MustTime("zero", time.RFC3339) })
+}
+
+func TestTimePointerValue(t *testing.T) {
+	// cliflagv2 timestamps and optional struct fields are stored as pointers.
+	type conf struct {
+		Expires *time.Time `koanf:"expires"`
+		Unset   *time.Time `koanf:"unset"`
+	}
+	want := time.Date(2024, 5, 6, 7, 8, 9, 5e8, time.FixedZone("X", 3*60*60))
+
+	k := koanf.New(delim)
+	require.NoError(t, k.Load(structs.Provider(conf{Expires: &want}, "koanf"), nil))
+	assert.Equal(t, want, k.Time("expires", time.RFC3339))
+	assert.Equal(t, want, k.MustTime("expires", time.RFC3339))
+
+	assert.True(t, k.Time("unset", time.RFC3339).IsZero())
+	assert.Panics(t, func() { k.MustTime("unset", time.RFC3339) })
 }
 
 func TestTimeEmptyStringer(t *testing.T) {

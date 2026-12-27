@@ -426,13 +426,19 @@ func (ko *Koanf) MustDuration(path string) time.Duration {
 	return val
 }
 
-// Time returns native time.Time values unchanged. It tries the given layout
-// first for all strings, including numeric strings. Numbers and numeric strings
-// that don't match the layout are treated as Unix timestamps in seconds.
+// Time returns native time.Time values unchanged and dereferences *time.Time
+// values. It tries the given layout first for all strings, including numeric
+// strings. Numbers and numeric strings that don't match the layout are treated
+// as Unix timestamps in seconds.
 func (ko *Koanf) Time(path, layout string) time.Time {
 	v := ko.Get(path)
-	if t, ok := v.(time.Time); ok {
+	switch t := v.(type) {
+	case time.Time:
 		return t
+	case *time.Time:
+		if t != nil {
+			return *t
+		}
 	}
 
 	s, isString := v.(string)
