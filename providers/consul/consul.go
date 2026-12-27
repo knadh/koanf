@@ -38,6 +38,10 @@ type Consul struct {
 
 // Provider returns an instance of the Consul provider.
 func Provider(cfg Config) (*Consul, error) {
+	if cfg.Cfg == nil {
+		cfg.Cfg = api.DefaultConfig()
+	}
+
 	c, err := api.NewClient(cfg.Cfg)
 	if err != nil {
 		return nil, err
