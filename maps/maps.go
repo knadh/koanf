@@ -205,11 +205,16 @@ func mergeStrict(a, b map[string]any, fullKey string) error {
 // Delete removes the entry present at a given path, from the map. The path
 // is the key map slice, for eg:, parent.child.key -> [parent child key].
 // Any empty, nested map on the path, is recursively deleted.
+// Delete does nothing if the path is empty.
 //
 // It's important to note that all nested maps should be
 // map[string]any and not map[any]any.
 // Use IntfaceKeysToStrings() to convert if necessary.
 func Delete(mp map[string]any, path []string) {
+	if len(path) == 0 {
+		return
+	}
+
 	next, ok := mp[path[0]]
 	if ok {
 		if len(path) == 1 {
@@ -229,11 +234,16 @@ func Delete(mp map[string]any, path []string) {
 
 // Search recursively searches a map for a given path. The path is
 // the key map slice, for eg:, parent.child.key -> [parent child key].
+// Search returns nil if the path is empty.
 //
 // It's important to note that all nested maps should be
 // map[string]any and not map[any]any.
 // Use IntfaceKeysToStrings() to convert if necessary.
 func Search(mp map[string]any, path []string) any {
+	if len(path) == 0 {
+		return nil
+	}
+
 	next, ok := mp[path[0]]
 	if ok {
 		if len(path) == 1 {
