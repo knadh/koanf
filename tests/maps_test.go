@@ -229,6 +229,24 @@ func TestIntfaceKeysToStringsNestedSlice(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestIntfaceKeysToStringsTypedInterfaceMapSlice(t *testing.T) {
+	m := map[string]any{
+		"rows": []map[any]any{
+			{1: "one"},
+			nil,
+		},
+	}
+
+	maps.IntfaceKeysToStrings(m)
+
+	assert.Equal(t, map[string]any{
+		"rows": []map[string]any{
+			{"1": "one"},
+			nil,
+		},
+	}, m)
+}
+
 func TestMapMergeNilNestedMap(t *testing.T) {
 	src := map[string]any{"parent": map[string]any{"child": 1}}
 	dst := map[string]any{"parent": map[string]any(nil)}
