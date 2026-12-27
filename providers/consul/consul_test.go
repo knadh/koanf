@@ -11,6 +11,19 @@ import (
 	"github.com/hashicorp/consul/api"
 )
 
+func TestProviderUsesDefaultConfig(t *testing.T) {
+	c, err := Provider(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.cfg.Cfg == nil {
+		t.Fatal("Provider(Config{}) left the client config nil")
+	}
+	if c.cfg.Cfg.Address != api.DefaultConfig().Address {
+		t.Fatalf("unexpected default address %q", c.cfg.Cfg.Address)
+	}
+}
+
 func TestWatchUsesConfiguredClient(t *testing.T) {
 	token := make(chan string, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
