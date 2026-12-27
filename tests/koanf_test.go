@@ -1801,3 +1801,41 @@ func TestCutCopySlicesRetainConf(t *testing.T) {
 		})
 	}
 }
+
+func TestMapKeysNested(t *testing.T) {
+	k := koanf.New(".")
+	require.NoError(t, k.Load(confmap.Provider(map[string]any{
+		"services.web.port": 8080,
+		"services.db.port":  5432,
+		"version":           1,
+	}, "."), nil))
+
+	assert.Equal(t, []string{"services", "version"}, k.MapKeys(""))
+	keys := k.MapKeys("services")
+	require.Equal(t, []string{"db", "web"}, keys)
+	keys[0] = "other"
+	assert.Equal(t, []string{"db", "web"}, k.MapKeys("services"))
+	k.Delete("services.db")
+	assert.Equal(t, []string{"web"}, k.MapKeys("services"))
+}
+
+func BenchmarkMapKeys(b *testing.B) {
+	services := make(map[string]any)
+	for i := 0; i < 50; i++ {
+		services[fmt.Sprintf("service-%02d", i)] = map[string]any{
+			"port":    8000 + i,
+			"enabled": true,
+			"timeout": "5s",
+		}
+	}
+	k := koanf.New(".")
+	require.NoError(b, k.Set("services", services))
+	for _, path := range []string{"", "services"} {
+		b.Run("path="+path, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				k.MapKeys(path)
+			}
+		})
+	}
+}
