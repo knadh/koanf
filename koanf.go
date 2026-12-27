@@ -422,12 +422,24 @@ func (ko *Koanf) Exists(path string) bool {
 // given path. If the path is not a map, an empty string slice is
 // returned.
 func (ko *Koanf) MapKeys(path string) []string {
-	var (
-		out = []string{}
-		o   = ko.Get(path)
-	)
-	if o == nil {
-		return out
+	keys := ko.mapKeys(path)
+	sort.Strings(keys)
+	return keys
+}
+
+// Collect only the keys under the read lock. Get would also copy every value.
+func (ko *Koanf) mapKeys(path string) []string {
+	ko.mu.RLock()
+	defer ko.mu.RUnlock()
+
+	out := []string{}
+	var o any = ko.confMap
+	if path != "" {
+		p, ok := ko.keyMap[path]
+		if !ok {
+			return out
+		}
+		o = maps.Search(ko.confMap, p)
 	}
 
 	if mp, ok := o.(map[string]any); ok {
@@ -448,7 +460,6 @@ func (ko *Koanf) MapKeys(path string) []string {
 			out = append(out, k.String())
 		}
 	}
-	sort.Strings(out)
 	return out
 }
 
