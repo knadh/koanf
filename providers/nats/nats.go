@@ -86,19 +86,18 @@ func (n *Nats) Read() (map[string]any, error) {
 	return mp, nil
 }
 
+// Watch triggers a callback when a key that Read returns changes.
 func (n *Nats) Watch(cb func(event any, err error)) error {
-	keys := nats.AllKeys
-	if n.cfg.Prefix != "" {
-		keys = n.cfg.Prefix + ".*"
-	}
-	w, err := n.kv.Watch(keys, nats.UpdatesOnly())
+	// A NATS wildcard only matches whole tokens, so it can't express a prefix
+	// such as "app_". Watch all keys and filter them like Read does.
+	w, err := n.kv.Watch(nats.AllKeys, nats.UpdatesOnly())
 	if err != nil {
 		return err
 	}
 
 	go func() {
 		for update := range w.Updates() {
-			if update != nil {
+			if update != nil && strings.HasPrefix(update.Key(), n.cfg.Prefix) {
 				cb(update, nil)
 			}
 		}
