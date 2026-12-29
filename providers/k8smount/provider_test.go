@@ -345,6 +345,25 @@ func Test_K8SMount_Watch_AlreadyWatching(t *testing.T) {
 	assert.ErrorIs(t, err, k8smount.ErrAlreadyWatched)
 }
 
+func Test_K8SMount_WatchAddFailureDoesNotPoisonProvider(t *testing.T) {
+	// arrange
+	mount := filepath.Join(t.TempDir(), "missing")
+	provider := k8smount.Provider(mount, "." /*delim*/, k8smount.Opt{})
+
+	// act
+	err := provider.Watch(func(_ any, err error) {
+		t.Errorf("unexpected watch callback: %v", err)
+	})
+
+	// assert
+	require.Error(t, err)
+	require.NoError(t, os.Mkdir(mount, 0o755))
+	require.NoError(t, provider.Watch(func(_ any, err error) {
+		t.Errorf("unexpected watch callback: %v", err)
+	}))
+	require.NoError(t, provider.Unwatch())
+}
+
 func Test_K8SMount_Unwatch(t *testing.T) {
 	// arrange
 	dir := t.TempDir()
