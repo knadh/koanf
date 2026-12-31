@@ -72,6 +72,10 @@ func (kv *AzureKeyVault) Read() (map[string]any, error) {
 				return nil, fmt.Errorf("failed to get the secret value for %s, Error: %w", sName, err)
 			}
 
+			if SValue.Value == nil {
+				continue
+			}
+
 			secrets[sName] = *SValue.Value
 		}
 	}
