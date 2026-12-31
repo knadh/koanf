@@ -62,6 +62,19 @@ func TestLoad(t *testing.T) {
 	require.Equal(t, k.String("key.float"), "")
 }
 
+func TestFloat32SliceFlag(t *testing.T) {
+	fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	fs.Float32Slice("weights", nil, "")
+	require.NoError(t, fs.Parse([]string{"--weights=0.1,-2.5"}))
+
+	k := koanf.New(".")
+	require.NoError(t, k.Load(posflag.Provider(fs, ".", k), nil))
+	require.Equal(t, []float32{0.1, -2.5}, k.Get("weights"))
+	want := []float64{float64(float32(0.1)), -2.5}
+	require.Equal(t, want, k.Float64s("weights"))
+	require.Equal(t, want, k.MustFloat64s("weights"))
+}
+
 func TestIssue90(t *testing.T) {
 	exampleKeys := map[string]any{
 		"key.one_example": "a struct value",

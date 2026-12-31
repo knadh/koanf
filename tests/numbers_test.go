@@ -258,6 +258,17 @@ func TestFloat64IntegerCollections(t *testing.T) {
 	assert.Equal(t, float64(1), k.Float64Map("intmap")["a"])
 }
 
+func TestFloat64MapFromFloat32(t *testing.T) {
+	k := koanf.New(delim)
+	require.NoError(t, k.Set("weights", map[string]float32{"a": 0.1, "b": -2.5}))
+
+	want := map[string]float64{"a": float64(float32(0.1)), "b": -2.5}
+	got := k.Float64Map("weights")
+	require.Equal(t, want, got)
+	got["a"] = 0
+	require.Equal(t, want, k.MustFloat64Map("weights"))
+}
+
 func TestNumberGettersStringSlices(t *testing.T) {
 	k := koanf.New(delim)
 	require.NoError(t, k.Load(confmap.Provider(map[string]any{
