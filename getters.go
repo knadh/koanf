@@ -35,7 +35,7 @@ func (ko *Koanf) Int64s(path string) []int64 {
 	}
 
 	var out []int64
-	switch v := o.(type) {
+	switch v := widenIntSlice(o).(type) {
 	case []int64:
 		return v
 	case []string:
@@ -177,7 +177,7 @@ func (ko *Koanf) Ints(path string) []int {
 	}
 
 	var out []int
-	switch v := o.(type) {
+	switch v := widenIntSlice(o).(type) {
 	case []int:
 		return v
 	case []string:
@@ -257,6 +257,37 @@ func (ko *Koanf) MustIntMap(path string) map[string]int {
 	return val
 }
 
+// widenIntSlice converts integer slices that the slice getters don't handle
+// directly (eg: []uint or []int32 from posflag) to []any. Other values are
+// returned as they are. []byte is not treated as an int slice.
+func widenIntSlice(v any) any {
+	switch s := v.(type) {
+	case []int8:
+		return toAnySlice(s)
+	case []int16:
+		return toAnySlice(s)
+	case []int32:
+		return toAnySlice(s)
+	case []uint:
+		return toAnySlice(s)
+	case []uint16:
+		return toAnySlice(s)
+	case []uint32:
+		return toAnySlice(s)
+	case []uint64:
+		return toAnySlice(s)
+	}
+	return v
+}
+
+func toAnySlice[T any](s []T) []any {
+	out := make([]any, len(s))
+	for i, v := range s {
+		out[i] = v
+	}
+	return out
+}
+
 // Float64 returns the float64 value of a given key path or 0 if the path
 // does not exist or if the value is not a valid float64.
 func (ko *Koanf) Float64(path string) float64 {
@@ -287,7 +318,7 @@ func (ko *Koanf) Float64s(path string) []float64 {
 	}
 
 	var out []float64
-	switch v := o.(type) {
+	switch v := widenIntSlice(o).(type) {
 	case []float64:
 		return v
 	case []int:

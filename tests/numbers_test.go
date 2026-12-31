@@ -10,7 +10,9 @@ import (
 
 	"github.com/knadh/koanf/providers/confmap"
 	"github.com/knadh/koanf/providers/file"
+	"github.com/knadh/koanf/providers/posflag"
 	"github.com/knadh/koanf/v2"
+	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -286,4 +288,41 @@ func TestFloat64Overflow(t *testing.T) {
 			assert.Panics(t, func() { k.MustFloat64("number") })
 		})
 	}
+}
+
+func TestOtherIntSliceTypes(t *testing.T) {
+	for _, val := range []any{
+		[]int8{1, 2}, []int16{1, 2}, []int32{1, 2},
+		[]uint{1, 2}, []uint16{1, 2}, []uint32{1, 2}, []uint64{1, 2},
+	} {
+		t.Run(fmt.Sprintf("%T", val), func(t *testing.T) {
+			k := koanf.New(".")
+			require.NoError(t, k.Set("v", val))
+
+			assert.Equal(t, []int{1, 2}, k.Ints("v"))
+			assert.Equal(t, []int64{1, 2}, k.Int64s("v"))
+			assert.Equal(t, []float64{1, 2}, k.Float64s("v"))
+		})
+	}
+}
+
+func TestIntSliceOverflowUint64(t *testing.T) {
+	k := koanf.New(".")
+	require.NoError(t, k.Set("v", []uint64{1, math.MaxUint64}))
+
+	assert.Empty(t, k.Ints("v"))
+	assert.Empty(t, k.Int64s("v"))
+}
+
+func TestPosflagIntSlices(t *testing.T) {
+	f := pflag.NewFlagSet("test", pflag.ContinueOnError)
+	f.UintSlice("ports", nil, "")
+	f.Int32Slice("ids", nil, "")
+	require.NoError(t, f.Parse([]string{"--ports=80,443", "--ids=3,4"}))
+
+	k := koanf.New(".")
+	require.NoError(t, k.Load(posflag.Provider(f, ".", k), nil))
+
+	assert.Equal(t, []int{80, 443}, k.Ints("ports"))
+	assert.Equal(t, []int64{3, 4}, k.Int64s("ids"))
 }
