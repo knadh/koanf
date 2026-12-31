@@ -87,9 +87,13 @@ func (f *File) Watch(cb func(event any, err error)) error {
 	// Release the lock before spawning goroutine
 	f.mu.Unlock()
 
+	// Certain events fire multiple times on some platforms, and rewriting a file
+	// can fire separate events for truncating it and for writing its contents.
+	// Hold the last event until there are no more events for a short interval so
+	// that the callback runs once, after the last write.
 	var (
-		lastEvent     string
-		lastEventTime time.Time
+		lastEvent fsnotify.Event
+		settled   <-chan time.Time
 	)
 
 	go func() {
@@ -110,14 +114,6 @@ func (f *File) Watch(cb func(event any, err error)) error {
 					break loop
 				}
 
-				// Use a simple timer to buffer events as certain events fire
-				// multiple times on some platforms.
-				if event.String() == lastEvent && time.Since(lastEventTime) < time.Millisecond*5 {
-					continue
-				}
-				lastEvent = event.String()
-				lastEventTime = time.Now()
-
 				evFile := filepath.Clean(event.Name)
 
 				// Resolve symlink to get the real path, in case the symlink's
@@ -136,17 +132,22 @@ func (f *File) Watch(cb func(event any, err error)) error {
 				//
 				// Or has the real path of the file being watched changed?
 				//
-				// If either of the above are true, trigger the callback.
+				// If either of the above are true, schedule the callback.
 				if event.Has(fsnotify.Create|fsnotify.Write) && (onWatchedFile ||
 					(curPath != "" && curPath != realPath)) {
 					realPath = curPath
 
-					// Trigger event.
-					cb(event, nil)
+					lastEvent = event
+					settled = time.After(time.Millisecond * 5)
 				} else if onWatchedFile && event.Has(fsnotify.Remove) {
 					cb(nil, fmt.Errorf("file %s was removed", event.Name))
 					break loop
 				}
+
+			// No more events followed the last one. Trigger it.
+			case <-settled:
+				settled = nil
+				cb(lastEvent, nil)
 
 			// There's an error.
 			case err, ok := <-watcher.Errors:

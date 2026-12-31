@@ -65,6 +65,54 @@ func TestWatchFile(t *testing.T) {
 	}
 }
 
+// Rewriting a file in place truncates it and then writes its contents, firing
+// multiple events in quick succession. The callback should see the final contents.
+func TestWatchFileRewrite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("name: old\nport: 1\n"), 0600))
+
+	var (
+		f       = file.Provider(path)
+		loaded  = make(chan string, 10)
+		watchCB = func(_ any, err error) {
+			if err != nil {
+				loaded <- err.Error()
+				return
+			}
+			k := koanf.New(delim)
+			if err := k.Load(f, yaml.Parser()); err != nil {
+				loaded <- err.Error()
+				return
+			}
+			loaded <- k.String("name") + ":" + k.String("port")
+		}
+	)
+	require.NoError(t, f.Watch(watchCB))
+	defer f.Unwatch()
+
+	fh, err := os.Create(path)
+	require.NoError(t, err)
+	defer fh.Close()
+	for _, s := range []string{"name: new\n", "port: 2\n"} {
+		time.Sleep(time.Millisecond)
+		_, err = fh.WriteString(s)
+		require.NoError(t, err)
+	}
+
+	// A slow machine can split the writes into more than one callback, but the last
+	// one should always see the final contents.
+	var last string
+	for {
+		select {
+		case last = <-loaded:
+			continue
+		case <-time.After(250 * time.Millisecond):
+		}
+		break
+	}
+	assert.Equal(t, "new:2", last)
+}
+
 func TestWatchMissingFile(t *testing.T) {
 	tmpFile := filepath.Join(t.TempDir(), "koanf_mock")
 	f := file.Provider(tmpFile)
