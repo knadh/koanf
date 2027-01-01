@@ -62,6 +62,17 @@ func (f *File) Watch(cb func(event any, err error)) error {
 	// Although only a single file is being watched, fsnotify has to watch
 	// the whole parent directory to pick up all events such as symlink changes.
 	fDir, _ := filepath.Split(f.path)
+	if fDir == "" {
+		fDir = "."
+	}
+
+	// If the file is a symlink, its target may live in a different
+	// directory. That directory has to be watched as well, otherwise
+	// writes to the target never produce an event.
+	realDir, _ := filepath.Split(realPath)
+	if realDir == "" {
+		realDir = "."
+	}
 
 	f.w, err = fsnotify.NewWatcher()
 	if err != nil {
@@ -73,6 +84,9 @@ func (f *File) Watch(cb func(event any, err error)) error {
 
 	// Set up the directory watch before releasing the lock
 	err = f.w.Add(fDir)
+	if err == nil && !sameDir(fDir, realDir) {
+		err = f.w.Add(realDir)
+	}
 	if err != nil {
 		f.w.Close()
 		f.w = nil
@@ -139,6 +153,15 @@ func (f *File) Watch(cb func(event any, err error)) error {
 				// If either of the above are true, trigger the callback.
 				if event.Has(fsnotify.Create|fsnotify.Write) && (onWatchedFile ||
 					(curPath != "" && curPath != realPath)) {
+					if curPath != realPath {
+						// The symlink now points elsewhere. Watch the
+						// new target's directory so that writes to it
+						// are picked up too. If this fails, the event
+						// below is still delivered for this change.
+						if dir, _ := filepath.Split(curPath); dir != "" {
+							_ = watcher.Add(dir)
+						}
+					}
 					realPath = curPath
 
 					// Trigger event.
@@ -198,4 +221,15 @@ func (f *File) Unwatch() error {
 	}
 	// This state should ideally never be reached - it indicates a bug in the synchronization logic
 	return errors.New("file watcher is in an inconsistent state: isWatching is true but watcher is nil")
+}
+
+// sameDir reports whether two directory paths refer to the same directory,
+// comparing absolute forms so that "." and the working directory match.
+func sameDir(a, b string) bool {
+	if a == b {
+		return true
+	}
+	absA, errA := filepath.Abs(a)
+	absB, errB := filepath.Abs(b)
+	return errA == nil && errB == nil && absA == absB
 }

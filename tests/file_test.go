@@ -65,6 +65,38 @@ func TestWatchFile(t *testing.T) {
 	}
 }
 
+func TestWatchFileSymlinkTargetInOtherDir(t *testing.T) {
+	// The symlink and its target live in different directories. Writing
+	// to the target must trigger the watch callback, even though only
+	// the symlink's directory contains the watched path.
+	linkDir := t.TempDir()
+	targetDir := t.TempDir()
+	target := filepath.Join(targetDir, "config.json")
+	require.NoError(t, os.WriteFile(target, []byte(`{"name": "name1"}`), 0600))
+
+	link := filepath.Join(linkDir, "config.json")
+	require.NoError(t, os.Symlink(target, link))
+
+	f := file.Provider(link)
+	changedC := make(chan error, 1)
+	require.NoError(t, f.Watch(func(event any, err error) {
+		select {
+		case changedC <- err:
+		default:
+		}
+	}))
+	defer f.Unwatch()
+
+	require.NoError(t, os.WriteFile(target, []byte(`{"name": "name2"}`), 0600))
+
+	select {
+	case err := <-changedC:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("timeout waiting for symlink target write to trigger watch")
+	}
+}
+
 func TestWatchMissingFile(t *testing.T) {
 	tmpFile := filepath.Join(t.TempDir(), "koanf_mock")
 	f := file.Provider(tmpFile)
