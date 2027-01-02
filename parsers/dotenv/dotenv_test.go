@@ -3,6 +3,7 @@ package dotenv
 import (
 	"encoding/json"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -320,4 +321,87 @@ func TestUnmarshalSkipsBlankedKeys(t *testing.T) {
 	out, err := p.Marshal(got)
 	assert.NoError(t, err)
 	assert.Equal(t, "APP_HOST=\"localhost\"", string(out))
+}
+
+func TestDotEnvConcurrentUnmarshalMarshal(t *testing.T) {
+	parsers := []struct {
+		name string
+		p    *DotEnv
+	}{
+		{
+			name: "ParserEnv",
+			p: ParserEnv("APP_", ".", func(key string) string {
+				return strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(key, "APP_")), "_", ".")
+			}),
+		},
+		{
+			name: "ParserEnvWithValue",
+			p: ParserEnvWithValue("APP_", ".", func(key, val string) (string, any) {
+				return strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(key, "APP_")), "_", "."), val
+			}),
+		},
+	}
+
+	raw := []byte("APP_DB_HOST=localhost\nAPP_DB_PORT=5432\n")
+	nested := map[string]any{
+		"db": map[string]any{
+			"host": "localhost",
+			"port": "5432",
+		},
+	}
+	wantMarshal := "APP_DB_HOST=\"localhost\"\nAPP_DB_PORT=5432"
+
+	for _, tc := range parsers {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.p.Unmarshal(raw)
+			require.NoError(t, err)
+			require.Equal(t, nested, got)
+
+			const (
+				workers    = 8
+				iterations = 50
+			)
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+
+			for i := 0; i < workers; i++ {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					<-start
+					for j := 0; j < iterations; j++ {
+						m, err := tc.p.Unmarshal(raw)
+						if err != nil {
+							t.Errorf("Unmarshal error: %v", err)
+							return
+						}
+						if len(m) == 0 {
+							t.Errorf("Unmarshal returned empty map")
+							return
+						}
+					}
+				}()
+
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					<-start
+					for j := 0; j < iterations; j++ {
+						out, err := tc.p.Marshal(nested)
+						if err != nil {
+							t.Errorf("Marshal error: %v", err)
+							return
+						}
+						if string(out) != wantMarshal {
+							t.Errorf("Marshal = %q, want %q", string(out), wantMarshal)
+							return
+						}
+					}
+				}()
+			}
+
+			close(start)
+			wg.Wait()
+		})
+	}
 }

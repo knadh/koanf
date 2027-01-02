@@ -4,6 +4,7 @@ package dotenv
 import (
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/joho/godotenv"
 	"github.com/knadh/koanf/maps"
@@ -15,6 +16,7 @@ type DotEnv struct {
 	prefix string
 
 	cb        func(key string, value string) (string, any)
+	mu        sync.RWMutex
 	reverseCB map[string]string
 }
 
@@ -60,6 +62,10 @@ func (p *DotEnv) Unmarshal(b []byte) (map[string]any, error) {
 
 	// Convert a map[string]string to a map[string]any
 	mp := make(map[string]any)
+	var reverse map[string]string
+	if p.cb != nil {
+		reverse = make(map[string]string)
+	}
 	for sourceKey, v := range r {
 		if !strings.HasPrefix(sourceKey, p.prefix) {
 			continue
@@ -71,12 +77,23 @@ func (p *DotEnv) Unmarshal(b []byte) (map[string]any, error) {
 			if targetKey == "" {
 				continue
 			}
-			p.reverseCB[targetKey] = sourceKey
+			reverse[targetKey] = sourceKey
 			mp[targetKey] = value
 		} else {
 			mp[sourceKey] = v
 		}
 
+	}
+
+	if len(reverse) > 0 {
+		p.mu.Lock()
+		if p.reverseCB == nil {
+			p.reverseCB = make(map[string]string, len(reverse))
+		}
+		for k, v := range reverse {
+			p.reverseCB[k] = v
+		}
+		p.mu.Unlock()
 	}
 
 	if p.delim != "" {
@@ -92,7 +109,8 @@ func (p *DotEnv) Marshal(o map[string]any) ([]byte, error) {
 	}
 
 	// Convert a map[string]any to a map[string]string
-	mp := make(map[string]string)
+	mp := make(map[string]string, len(o))
+	p.mu.RLock()
 	for targetKey, v := range o {
 		if sourceKey, found := p.reverseCB[targetKey]; found {
 			targetKey = sourceKey
@@ -100,6 +118,7 @@ func (p *DotEnv) Marshal(o map[string]any) ([]byte, error) {
 
 		mp[targetKey] = fmt.Sprint(v)
 	}
+	p.mu.RUnlock()
 
 	// Unmarshal to string
 	out, err := godotenv.Marshal(mp)
